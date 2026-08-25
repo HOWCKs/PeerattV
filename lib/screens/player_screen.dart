@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../models/enriched_channel.dart';
 import '../models/stream.dart';
 import '../providers/favorites_provider.dart';
-import '../widgets/error_view.dart';
 import 'video_player_widget.dart';
 
 class PlayerScreen extends StatefulWidget {
