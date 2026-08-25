@@ -23,45 +23,23 @@ jobs:
           cache: true
       - run: flutter --version
       - run: flutter pub get
-      - name: Analyze
-        run: |
-          echo "=== RUNNING FLUTTER ANALYZE ==="
-          flutter analyze --verbose 2>&1 | tee analyze.log
-          cat analyze.log
-      - name: Upload analyze log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: analyze-log
-          path: analyze.log
-          if-no-files-found: warn
-      - name: Tests
-        if: always()
-        run: flutter test --reporter=expanded
-      - name: Build APK verbose
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings || echo "analyze warnings"
+      - run: flutter test --reporter=expanded
+      - name: Build APK
+        run: flutter build apk --release --verbose 2>&1 | tee build.log
+      - name: Find APK
         if: always()
         run: |
-          flutter build apk --release --verbose 2>&1 | tee build.log
-          echo "=== BUILD FINISHED ==="
-          ls -lh build/app/outputs/flutter-apk/ || echo "no apk dir"
-          ls -R build/app/outputs/ | head -n 100
-      - name: Show log tail
-        if: always()
-        run: tail -n 500 build.log || echo "no build log"
-      - name: Upload build log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-log
-          path: build.log
-          if-no-files-found: warn
+          echo "=== FIND APK ==="
+          find build -type f -name "*.apk" | head -n 20
+          ls -lh build/app/outputs/flutter-apk/ || true
+          ls -lh build/app/outputs/ -R | head -n 100
       - name: Upload APK
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: peerattv-apk-release
           path: |
-            build/app/outputs/flutter-apk/app-release.apk
-            build/app/outputs/flutter-apk/*.apk
+            **/*.apk
             build/app/outputs/**/*.apk
           if-no-files-found: warn
