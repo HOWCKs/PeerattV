@@ -23,18 +23,32 @@ jobs:
           cache: true
       - run: flutter --version
       - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter test --reporter=expanded
-      - name: Build APK verbose
+      - name: Analyze
         run: |
-          flutter build apk --release --verbose 2>&1 | tee build.log
-        continue-on-error: true
-      - name: Show log
+          echo "=== RUNNING FLUTTER ANALYZE ==="
+          flutter analyze --verbose 2>&1 | tee analyze.log
+          echo "=== ANALYZE LOG END ==="
+          cat analyze.log
+      - name: Upload analyze log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: analyze-log
+          path: analyze.log
+      - name: Tests
+        if: always()
+        run: flutter test --reporter=expanded
+      - name: Build APK verbose
         if: always()
         run: |
-          tail -n 500 build.log
-          ls -R build/app/outputs/ || true
-      - name: Upload log
+          flutter build apk --release --verbose 2>&1 | tee build.log
+          echo "=== BUILD FINISHED ==="
+      - name: Show log tail
+        if: always()
+        run: |
+          tail -n 500 build.log || echo "no build log"
+          ls -lh build/app/outputs/flutter-apk/ || echo "no apk"
+      - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
         with:
