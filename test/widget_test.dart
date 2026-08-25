@@ -4,6 +4,6 @@ import 'package:peerattv/main.dart';
 void main() {
   testWidgets('App smoke test', (WidgetTester tester) async {
     await tester.pumpWidget(const PeerattVApp());
-    expect(find.textContaining('PeerattV'), findsOneWidget);
+    expect(find.text('PeerattV'), findsOneWidget);
   });
 }
