@@ -32,9 +32,9 @@ class PeerattVApp extends StatelessWidget {
             backgroundColor: Color(0xFF1E1E1E),
             elevation: 0,
           ),
-          cardTheme: const CardTheme(
-            color: Color(0xFF1E1E1E),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
+          cardTheme: CardTheme(
+            color: const Color(0xFF1E1E1E),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
         home: const HomeScreen(),

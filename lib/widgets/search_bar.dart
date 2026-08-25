@@ -150,7 +150,7 @@ class FilterChips extends StatelessWidget {
         border: Border.all(color: Colors.white12),
       ),
       child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
+        child: DropdownButton<String?>(
           value: value,
           hint: Row(
             children: [
@@ -163,11 +163,11 @@ class FilterChips extends StatelessWidget {
           dropdownColor: const Color(0xFF2A2A2A),
           style: const TextStyle(color: Colors.white),
           items: [
-            DropdownMenuItem<String>(
+            DropdownMenuItem<String?>(
               value: null,
               child: Text('Todos $label'),
             ),
-            ...displayItems.map((e) => DropdownMenuItem<String>(
+            ...displayItems.map((e) => DropdownMenuItem<String?>(
                   value: e,
                   child: Text(e, overflow: TextOverflow.ellipsis),
                 )),
