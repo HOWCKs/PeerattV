@@ -1,6 +1,10 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../models/enriched_channel.dart';
+import '../providers/epg_provider.dart';
+import '../utils/category_helper.dart';
+import '../utils/country_helper.dart';
 
 class ChannelCard extends StatelessWidget {
   final EnrichedChannel enrichedChannel;
@@ -21,11 +25,16 @@ class ChannelCard extends StatelessWidget {
     final channel = enrichedChannel.channel;
     final hasStream = enrichedChannel.hasStream;
     final hasHls = enrichedChannel.hasHlsStream;
+    final countryFlag = CountryHelper.getCountryFlag(channel.country);
+    final countryName = CountryHelper.getCountryName(channel.country);
 
     return Card(
       color: const Color(0xFF1E1E1E),
       elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Colors.white10),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
@@ -35,11 +44,11 @@ class ChannelCard extends StatelessWidget {
             children: [
               // Logo
               Container(
-                width: 56,
-                height: 56,
+                width: 58,
+                height: 58,
                 decoration: BoxDecoration(
                   color: Colors.white10,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: enrichedChannel.logoUrl != null
@@ -58,24 +67,28 @@ class ChannelCard extends StatelessWidget {
                     : const Icon(Icons.tv, color: Colors.white38),
               ),
               const SizedBox(width: 12),
-              // Info
+
+              // Info & EPG
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      channel.name,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
+                    // Name and country badge
                     Row(
                       children: [
+                        Expanded(
+                          child: Text(
+                            channel.name,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
@@ -83,32 +96,29 @@ class ChannelCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
-                            channel.country,
-                            style: const TextStyle(color: Colors.white70, fontSize: 11),
+                            '$countryFlag $countryName',
+                            style: const TextStyle(color: Colors.white70, fontSize: 10),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        if (channel.categories.isNotEmpty)
-                          Expanded(
-                            child: Text(
-                              channel.categories.take(2).join(', '),
-                              style: const TextStyle(color: Colors.white54, fontSize: 11),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
                       ],
                     ),
                     const SizedBox(height: 4),
+
+                    // Categories and Stream Status
                     Row(
                       children: [
+                        if (channel.categories.isNotEmpty) ...[
+                          _buildCategoryBadge(channel.categories.first),
+                          const SizedBox(width: 6),
+                        ],
                         Icon(
                           hasHls ? Icons.hd : (hasStream ? Icons.play_circle_outline : Icons.error_outline),
-                          size: 14,
+                          size: 13,
                           color: hasHls ? Colors.greenAccent : (hasStream ? Colors.orangeAccent : Colors.redAccent),
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          hasHls ? 'HLS disponível' : (hasStream ? 'Stream disponível' : 'Sem stream'),
+                          hasHls ? 'HLS' : (hasStream ? 'Stream' : 'Sem stream'),
                           style: TextStyle(
                             color: hasHls ? Colors.greenAccent : (hasStream ? Colors.orangeAccent : Colors.redAccent),
                             fontSize: 11,
@@ -116,22 +126,71 @@ class ChannelCard extends StatelessWidget {
                         ),
                       ],
                     ),
+
+                    // EPG Live Program Snippet
+                    Consumer<EpgProvider>(
+                      builder: (context, epg, _) {
+                        final liveProg = epg.getLiveProgram(channel.id);
+                        if (liveProg == null) return const SizedBox.shrink();
+
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 4.0),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.circle, color: Colors.redAccent, size: 6),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  'Ao vivo: ${liveProg.title} (${liveProg.remainingFormatted})',
+                                  style: const TextStyle(color: Colors.white60, fontSize: 11),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),
-              // Favorite
+
+              // Favorite & Arrow
               if (onFavoriteToggle != null)
                 IconButton(
                   icon: Icon(
                     isFavorite ? Icons.favorite : Icons.favorite_border,
-                    color: isFavorite ? Colors.redAccent : Colors.white54,
+                    color: isFavorite ? Colors.redAccent : Colors.white38,
+                    size: 22,
                   ),
                   onPressed: onFavoriteToggle,
                 ),
-              const Icon(Icons.chevron_right, color: Colors.white24),
+              const Icon(Icons.chevron_right, color: Colors.white24, size: 20),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryBadge(String cat) {
+    final info = CategoryHelper.getInfo(cat);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: info.color.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(info.icon, size: 10, color: info.color),
+          const SizedBox(width: 4),
+          Text(
+            info.label,
+            style: TextStyle(color: info.color, fontSize: 10, fontWeight: FontWeight.bold),
+          ),
+        ],
       ),
     );
   }
@@ -153,9 +212,14 @@ class ChannelGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final countryFlag = CountryHelper.getCountryFlag(enrichedChannel.channel.country);
+
     return Card(
       color: const Color(0xFF1E1E1E),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Colors.white10),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
@@ -177,7 +241,13 @@ class ChannelGridCard extends StatelessWidget {
                           ? CachedNetworkImage(
                               imageUrl: enrichedChannel.logoUrl!,
                               fit: BoxFit.contain,
-                              placeholder: (c, u) => const CircularProgressIndicator(strokeWidth: 2),
+                              placeholder: (c, u) => const Center(
+                                child: SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                ),
+                              ),
                               errorWidget: (c, u, e) => const Icon(Icons.tv, size: 40, color: Colors.white38),
                             )
                           : const Icon(Icons.tv, size: 40, color: Colors.white38),
@@ -213,7 +283,7 @@ class ChannelGridCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
-                        enrichedChannel.channel.country,
+                        '$countryFlag ${enrichedChannel.channel.country}',
                         style: const TextStyle(color: Colors.white, fontSize: 10),
                       ),
                     ),
@@ -231,15 +301,34 @@ class ChannelGridCard extends StatelessWidget {
                     Text(
                       enrichedChannel.channel.name,
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const Spacer(),
-                    Text(
-                      enrichedChannel.channel.categories.take(2).join(', '),
-                      style: const TextStyle(color: Colors.white54, fontSize: 10),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    if (enrichedChannel.channel.categories.isNotEmpty)
+                      Text(
+                        CategoryHelper.getLabel(enrichedChannel.channel.categories.first),
+                        style: const TextStyle(color: Colors.white54, fontSize: 10),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    const Spacer(),
+                    Row(
+                      children: [
+                        Icon(
+                          enrichedChannel.hasHlsStream ? Icons.hd : Icons.play_circle_outline,
+                          size: 12,
+                          color: enrichedChannel.hasHlsStream ? Colors.greenAccent : Colors.orangeAccent,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          enrichedChannel.hasHlsStream ? 'HLS' : 'Stream',
+                          style: TextStyle(
+                            color: enrichedChannel.hasHlsStream ? Colors.greenAccent : Colors.orangeAccent,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

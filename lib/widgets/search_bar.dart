@@ -1,15 +1,20 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import '../utils/category_helper.dart';
+import '../utils/country_helper.dart';
 
 class ChannelSearchBar extends StatefulWidget {
   final String initialQuery;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
+  final Duration debounceDuration;
 
   const ChannelSearchBar({
     super.key,
     required this.initialQuery,
     required this.onChanged,
     required this.onClear,
+    this.debounceDuration = const Duration(milliseconds: 300),
   });
 
   @override
@@ -18,6 +23,7 @@ class ChannelSearchBar extends StatefulWidget {
 
 class _ChannelSearchBarState extends State<ChannelSearchBar> {
   late final TextEditingController _controller;
+  Timer? _debounceTimer;
 
   @override
   void initState() {
@@ -28,33 +34,43 @@ class _ChannelSearchBarState extends State<ChannelSearchBar> {
   @override
   void didUpdateWidget(covariant ChannelSearchBar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialQuery != widget.initialQuery) {
+    if (oldWidget.initialQuery != widget.initialQuery && _controller.text != widget.initialQuery) {
       _controller.text = widget.initialQuery;
     }
   }
 
   @override
   void dispose() {
+    _debounceTimer?.cancel();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _onTextChange(String value) {
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(widget.debounceDuration, () {
+      widget.onChanged(value);
+    });
+    setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: _controller,
-      onChanged: widget.onChanged,
+      onChanged: _onTextChange,
       style: const TextStyle(color: Colors.white),
       decoration: InputDecoration(
         hintText: 'Buscar por nome, país, categoria...',
-        hintStyle: const TextStyle(color: Colors.white54),
-        prefixIcon: const Icon(Icons.search, color: Colors.white54),
+        hintStyle: const TextStyle(color: Colors.white54, fontSize: 14),
+        prefixIcon: const Icon(Icons.search, color: Colors.deepPurpleAccent),
         suffixIcon: _controller.text.isNotEmpty
             ? IconButton(
                 icon: const Icon(Icons.clear, color: Colors.white54),
                 onPressed: () {
                   _controller.clear();
                   widget.onClear();
+                  setState(() {});
                 },
               )
             : null,
@@ -64,7 +80,7 @@ class _ChannelSearchBarState extends State<ChannelSearchBar> {
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       ),
     );
   }
@@ -75,8 +91,10 @@ class FilterChips extends StatelessWidget {
   final List<String> categories;
   final String? selectedCountry;
   final String? selectedCategory;
+  final bool onlyHls;
   final ValueChanged<String?> onCountryChanged;
   final ValueChanged<String?> onCategoryChanged;
+  final ValueChanged<bool> onOnlyHlsChanged;
   final VoidCallback onClearFilters;
 
   const FilterChips({
@@ -85,94 +103,160 @@ class FilterChips extends StatelessWidget {
     required this.categories,
     required this.selectedCountry,
     required this.selectedCategory,
+    this.onlyHls = false,
     required this.onCountryChanged,
     required this.onCategoryChanged,
+    required this.onOnlyHlsChanged,
     required this.onClearFilters,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              _buildDropdown(
-                context,
-                label: 'País',
-                icon: Icons.flag,
-                value: selectedCountry,
-                items: countries,
-                onChanged: onCountryChanged,
+    final hasActiveFilter = selectedCountry != null || selectedCategory != null || onlyHls;
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          // Country Dropdown
+          _buildCountryDropdown(context),
+          const SizedBox(width: 8),
+
+          // Category Dropdown
+          _buildCategoryDropdown(context),
+          const SizedBox(width: 8),
+
+          // Only HLS Filter Chip
+          FilterChip(
+            selected: onlyHls,
+            label: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.hd, size: 16, color: Colors.greenAccent),
+                SizedBox(width: 4),
+                Text('Apenas HLS', style: TextStyle(fontSize: 12)),
+              ],
+            ),
+            selectedColor: Colors.deepPurple.withOpacity(0.4),
+            backgroundColor: const Color(0xFF1E1E1E),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(
+                color: onlyHls ? Colors.deepPurpleAccent : Colors.white12,
               ),
-              const SizedBox(width: 12),
-              _buildDropdown(
-                context,
-                label: 'Categoria',
-                icon: Icons.category,
-                value: selectedCategory,
-                items: categories,
-                onChanged: onCategoryChanged,
-              ),
-              const SizedBox(width: 12),
-              if (selectedCountry != null || selectedCategory != null)
-                ActionChip(
-                  label: const Text('Limpar'),
-                  avatar: const Icon(Icons.clear, size: 18),
-                  onPressed: onClearFilters,
-                  backgroundColor: Colors.white10,
-                  labelStyle: const TextStyle(color: Colors.white),
-                ),
-            ],
+            ),
+            onSelected: onOnlyHlsChanged,
           ),
-        ),
-      ],
+          const SizedBox(width: 8),
+
+          // Clear Filters Action Chip
+          if (hasActiveFilter)
+            ActionChip(
+              label: const Text('Limpar', style: TextStyle(fontSize: 12, color: Colors.white)),
+              avatar: const Icon(Icons.clear, size: 16, color: Colors.white70),
+              onPressed: onClearFilters,
+              backgroundColor: Colors.white10,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: const BorderSide(color: Colors.white24),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
-  Widget _buildDropdown(
-    BuildContext context, {
-    required String label,
-    required IconData icon,
-    required String? value,
-    required List<String> items,
-    required ValueChanged<String?> onChanged,
-  }) {
-    // Limit items for performance, show first 100 + search? For MVP show all in dropdown
-    final displayItems = items.take(200).toList();
+  Widget _buildCountryDropdown(BuildContext context) {
+    final sortedCountries = List<String>.from(countries)
+      ..sort((a, b) => CountryHelper.getCountryName(a).compareTo(CountryHelper.getCountryName(b)));
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E1E1E),
+        color: selectedCountry != null ? Colors.deepPurple.withOpacity(0.3) : const Color(0xFF1E1E1E),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(
+          color: selectedCountry != null ? Colors.deepPurpleAccent : Colors.white12,
+        ),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String?>(
-          value: value,
-          hint: Row(
+          value: selectedCountry,
+          hint: const Row(
             children: [
-              Icon(icon, size: 18, color: Colors.white54),
-              const SizedBox(width: 6),
-              Text(label, style: const TextStyle(color: Colors.white70)),
+              Icon(Icons.flag_outlined, size: 16, color: Colors.white70),
+              SizedBox(width: 6),
+              Text('País', style: TextStyle(color: Colors.white70, fontSize: 13)),
             ],
           ),
-          icon: const Icon(Icons.arrow_drop_down, color: Colors.white54),
+          icon: const Icon(Icons.arrow_drop_down, color: Colors.white54, size: 20),
           dropdownColor: const Color(0xFF2A2A2A),
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: Colors.white, fontSize: 13),
           items: [
-            DropdownMenuItem<String?>(
+            const DropdownMenuItem<String?>(
               value: null,
-              child: Text('Todos $label'),
+              child: Text('🌐 Todos os Países'),
             ),
-            ...displayItems.map((e) => DropdownMenuItem<String?>(
-                  value: e,
-                  child: Text(e, overflow: TextOverflow.ellipsis),
+            ...sortedCountries.map((c) => DropdownMenuItem<String?>(
+                  value: c,
+                  child: Text(
+                    CountryHelper.getCountryDisplayLabel(c),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 )),
           ],
-          onChanged: onChanged,
+          onChanged: onCountryChanged,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryDropdown(BuildContext context) {
+    final sortedCategories = List<String>.from(categories)
+      ..sort((a, b) => CategoryHelper.getLabel(a).compareTo(CategoryHelper.getLabel(b)));
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: selectedCategory != null ? Colors.deepPurple.withOpacity(0.3) : const Color(0xFF1E1E1E),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: selectedCategory != null ? Colors.deepPurpleAccent : Colors.white12,
+        ),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String?>(
+          value: selectedCategory,
+          hint: const Row(
+            children: [
+              Icon(Icons.category_outlined, size: 16, color: Colors.white70),
+              SizedBox(width: 6),
+              Text('Categoria', style: TextStyle(color: Colors.white70, fontSize: 13)),
+            ],
+          ),
+          icon: const Icon(Icons.arrow_drop_down, color: Colors.white54, size: 20),
+          dropdownColor: const Color(0xFF2A2A2A),
+          style: const TextStyle(color: Colors.white, fontSize: 13),
+          items: [
+            const DropdownMenuItem<String?>(
+              value: null,
+              child: Text('📺 Todas as Categorias'),
+            ),
+            ...sortedCategories.map((cat) {
+              final info = CategoryHelper.getInfo(cat);
+              return DropdownMenuItem<String?>(
+                value: cat,
+                child: Row(
+                  children: [
+                    Icon(info.icon, size: 16, color: info.color),
+                    const SizedBox(width: 6),
+                    Text(info.label, overflow: TextOverflow.ellipsis),
+                  ],
+                ),
+              );
+            }),
+          ],
+          onChanged: onCategoryChanged,
         ),
       ),
     );

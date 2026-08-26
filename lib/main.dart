@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'providers/channel_provider.dart';
+import 'providers/epg_provider.dart';
 import 'providers/favorites_provider.dart';
+import 'providers/recent_channels_provider.dart';
 import 'screens/home_screen.dart';
 
 void main() {
@@ -18,6 +20,8 @@ class PeerattVApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => ChannelProvider()),
         ChangeNotifierProvider(create: (_) => FavoritesProvider()),
+        ChangeNotifierProvider(create: (_) => RecentChannelsProvider()),
+        ChangeNotifierProvider(create: (_) => EpgProvider()),
       ],
       child: MaterialApp(
         title: 'PeerattV',

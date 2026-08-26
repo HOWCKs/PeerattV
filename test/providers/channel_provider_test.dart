@@ -122,16 +122,26 @@ void main() {
       expect(provider.searchQuery, '');
     });
 
+    test('onlyHls filter', () {
+      provider.setOnlyHls(true);
+      expect(provider.onlyHls, isTrue);
+
+      provider.setOnlyHls(false);
+      expect(provider.onlyHls, isFalse);
+    });
+
     test('clearFilters resets all', () {
       provider.setSearchQuery('test');
       provider.setCountry('US');
       provider.setCategory('news');
+      provider.setOnlyHls(true);
 
       provider.clearFilters();
 
       expect(provider.searchQuery, '');
       expect(provider.selectedCountry, isNull);
       expect(provider.selectedCategory, isNull);
+      expect(provider.onlyHls, isFalse);
     });
   });
 }
