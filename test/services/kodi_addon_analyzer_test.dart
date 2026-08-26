@@ -40,7 +40,17 @@ void main() {
 
     test('retorna null sem datadir ou versão', () {
       expect(KodiRepoService.zipUrlFor(_addon(datadir: null)), isNull);
-      expect(KodiRepoService.zipUrlFor(_addon(version: null)), isNull);
+      final noVersion = Addon(
+        id: 'plugin.video.demo',
+        name: 'Demo',
+        type: AddonType.kodi,
+        url: 'https://x.com/addons.xml',
+        version: null,
+        repoId: 'r',
+        repoName: 'R',
+        repoDataDir: 'https://exemplo.com/repo/Plugins/',
+      );
+      expect(KodiRepoService.zipUrlFor(noVersion), isNull);
     });
   });
 
@@ -58,7 +68,7 @@ void main() {
       expect(report.m3uUrls.first.toString(),
           'https://servidor.exemplo.com/lista/tv.m3u8');
       expect(report.hasPlaylists, isTrue);
-      expect(report.filesScanned, 1);
+      expect(report.filesScanned, 2); // addon.xml + default.py
     });
 
     test('desofusca camada zlib+base64(reverse) e acha endpoint Xtream', () {

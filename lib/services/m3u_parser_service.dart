@@ -131,7 +131,7 @@ class M3uParserService {
           name: pendingName ?? 'Sem nome',
           url: line,
           logo: pendingLogo,
-          group: (pendingGroup == null || pendingGroup!.isEmpty)
+          group: (pendingGroup == null || pendingGroup.isEmpty)
               ? null
               : pendingGroup,
           tvgId: pendingTvgId,
