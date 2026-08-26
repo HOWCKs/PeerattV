@@ -1,0 +1,414 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/m3u_playlist.dart';
+import '../providers/addon_provider.dart';
+import '../providers/m3u_playlist_provider.dart';
+import 'm3u_channel_browser_screen.dart';
+
+/// Gerenciador de listas M3U: adicionar (URL), ativar/desativar, atualizar,
+/// renomear, excluir e navegar pelos canais.
+class M3uManagerScreen extends StatefulWidget {
+  const M3uManagerScreen({super.key});
+
+  @override
+  State<M3uManagerScreen> createState() => _M3uManagerScreenState();
+}
+
+class _M3uManagerScreenState extends State<M3uManagerScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final provider = context.read<M3uPlaylistProvider>();
+      if (!provider.loaded) provider.loadPlaylists();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<M3uPlaylistProvider>();
+    final addonProvider = context.watch<AddonProvider>();
+    final playlists = provider.playlists;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            Icon(Icons.playlist_add_check_rounded, color: Colors.tealAccent),
+            SizedBox(width: 8),
+            Text('Gerenciador de M3U', style: TextStyle(fontWeight: FontWeight.bold)),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Atualizar todas',
+            icon: provider.busy
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.sync),
+            onPressed: provider.busy || playlists.isEmpty
+                ? null
+                : () async {
+                    await context.read<M3uPlaylistProvider>().refreshAll();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            provider.lastMessage ?? 'Listas atualizadas.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: Colors.tealAccent,
+        foregroundColor: Colors.black,
+        icon: const Icon(Icons.add_link_rounded),
+        label: const Text('Adicionar lista'),
+        onPressed: () => _showAddDialog(context),
+      ),
+      body: Column(
+        children: [
+          if (provider.lastError != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.redAccent.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.redAccent.withOpacity(0.4)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline, color: Colors.redAccent, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        provider.lastError!,
+                        style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: provider.clearMessages,
+                      child: const Icon(Icons.close, size: 16, color: Colors.redAccent),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          Expanded(
+            child: playlists.isEmpty
+                ? _buildEmpty(context)
+                : ListView.separated(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: playlists.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final playlist = playlists[index];
+                      return _PlaylistCard(
+                        playlist: playlist,
+                        addonName: _addonNameFor(addonProvider, playlist),
+                        onOpen: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => M3uChannelBrowserScreen(playlistId: playlist.id),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String? _addonNameFor(AddonProvider addonProvider, M3uPlaylist playlist) {
+    final addonId = playlist.addonId;
+    if (addonId == null) return null;
+    return addonProvider.byId(addonId)?.name;
+  }
+
+  Widget _buildEmpty(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.video_library_outlined, size: 64, color: Colors.white24),
+            const SizedBox(height: 14),
+            const Text(
+              'Nenhuma lista M3U',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white70),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Adicione uma playlist por URL (.m3u/.m3u8) ou instale\n'
+              'add-ons na aba de catálogo — tudo aparece aqui.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: Colors.white38),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showAddDialog(BuildContext context) {
+    final nameCtrl = TextEditingController();
+    final urlCtrl = TextEditingController();
+    final epgCtrl = TextEditingController();
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Adicionar lista M3U'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Nome (opcional)',
+                  hintText: 'Ex.: Minha Lista VIP',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: urlCtrl,
+                keyboardType: TextInputType.url,
+                autofocus: nameCtrl.text.isEmpty,
+                decoration: const InputDecoration(
+                  labelText: 'URL da playlist *',
+                  hintText: 'https://exemplo.com/lista.m3u',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: epgCtrl,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  labelText: 'EPG XMLTV (opcional)',
+                  hintText: 'https://exemplo.com/epg.xml.gz',
+                  border: OutlineInputBorder(),
+                  helperText: 'Se a lista já informar url-tvg, pode deixar vazio',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.tealAccent, foregroundColor: Colors.black),
+            onPressed: () async {
+              final url = urlCtrl.text.trim();
+              Navigator.pop(ctx);
+              if (url.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Informe a URL da lista.')),
+                );
+                return;
+              }
+              final provider = context.read<M3uPlaylistProvider>();
+              final playlist = await provider.addPlaylist(
+                name: nameCtrl.text,
+                url: url,
+                epgUrl: epgCtrl.text,
+              );
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    playlist == null
+                        ? (provider.lastError ?? 'Falha ao carregar a lista.')
+                        : '${playlist.name}: ${playlist.channelCount} canais carregados.',
+                  ),
+                ),
+              );
+            },
+            child: const Text('Adicionar'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlaylistCard extends StatelessWidget {
+  final M3uPlaylist playlist;
+  final String? addonName;
+  final VoidCallback onOpen;
+
+  const _PlaylistCard({
+    required this.playlist,
+    this.addonName,
+    required this.onOpen,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<M3uPlaylistProvider>();
+    final refreshing = provider.isRefreshing(playlist.id);
+
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    playlist.isFromAddon ? Icons.extension_rounded : Icons.link_rounded,
+                    size: 20,
+                    color: playlist.enabled ? Colors.tealAccent : Colors.white24,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      playlist.name,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: playlist.enabled ? Colors.white : Colors.white38,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (refreshing)
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else
+                    IconButton(
+                      tooltip: 'Atualizar lista',
+                      icon: const Icon(Icons.refresh, size: 20, color: Colors.white70),
+                      onPressed: () async {
+                        final p = context.read<M3uPlaylistProvider>();
+                        await p.refreshPlaylist(playlist.id);
+                      },
+                    ),
+                  if (playlist.source == 'manual')
+                    IconButton(
+                      tooltip: 'Excluir lista',
+                      icon: const Icon(Icons.delete_outline, size: 20, color: Colors.white38),
+                      onPressed: () async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: Text('Excluir "${playlist.name}"?'),
+                            content: const Text(
+                              'Os canais em cache desta lista também serão removidos. '
+                              'Listas vindas de add-ons devem ser removidas pela tela de Add-ons.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Cancelar'),
+                              ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Excluir'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed == true && context.mounted) {
+                          await context.read<M3uPlaylistProvider>().removePlaylist(playlist.id);
+                        }
+                      },
+                    )
+                  else
+                    const SizedBox(width: 44),
+                  Switch(
+                    value: playlist.enabled,
+                    activeColor: Colors.tealAccent,
+                    onChanged: (v) =>
+                        context.read<M3uPlaylistProvider>().setEnabled(playlist.id, v),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                playlist.url,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, color: Colors.white38),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  _badge(
+                    playlist.channelCount > 0
+                        ? '${playlist.channelCount} canais'
+                        : 'sem canais',
+                    color: playlist.channelCount > 0 ? Colors.tealAccent : Colors.white24,
+                  ),
+                  if (playlist.isFromAddon)
+                    _badge('Add-on: ${addonName ?? 'externo'}', color: Colors.deepOrangeAccent),
+                  if (playlist.lastUpdated != null)
+                    _badge('Atualizada ${_ago(playlist.lastUpdated!)}', color: Colors.blueGrey),
+                  if (playlist.epgUrl != null) _badge('EPG ✔', color: Colors.lightGreen),
+                ],
+              ),
+              if (playlist.lastError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    playlist.lastError!,
+                    style: const TextStyle(fontSize: 11, color: Colors.redAccent),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _badge(String text, {required Color color}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.13),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withOpacity(0.35)),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 10.5, color: color, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+
+  String _ago(DateTime dt) {
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'agora';
+    if (diff.inMinutes < 60) return 'há ${diff.inMinutes}min';
+    if (diff.inHours < 24) return 'há ${diff.inHours}h';
+    return 'há ${diff.inDays}d';
+  }
+}

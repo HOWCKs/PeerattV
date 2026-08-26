@@ -38,6 +38,34 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Cache local completo com timestamp.
   - Fallback automático para dados em cache quando a conexão falhar ou houver degradação em serviços externos.
 
+## Novidades v1.1 — Menu Principal, Add-ons (estilo Kodi) e Gerenciador de M3U
+
+- ✅ **MainMenuScreen (estilo Kodi / Android TV):**
+  - Nova tela inicial com grid de "tiles" navegável por toque **e D-pad/controle remoto** (foco animado estilo Kodi).
+  - Badges em tempo real: canais iptv-org carregados, listas M3U ativas e add-ons instalados.
+  - Auto-refresh das listas M3U desatualizadas (> 6h) em background e sincronização add-ons ⇄ listas no arranque.
+- ✅ **Motor de Add-ons estilo Kodi (Vikings / KelTec):**
+  - **Repositórios no estilo Kodi:** adicione qualquer repo por URL — aceita **manifest JSON** (formato abaixo) ou um **arquivo M3U direto** (vira add-on de lista única).
+  - **Catálogo embutido:** presets iptv-org oficiais instaláveis em 1 toque (🇧🇷 Brasil, 🇵🇹 Portugal, Notícias, Esportes, Filmes, Infantil, Música, Documentários, Língua Portuguesa) **+ presets comunitários Vikings ⚔️ e KelTec 🛠️** (URL do repo informada por você na instalação, pois endereços comunitários mudam com frequência).
+  - Instalar / Ativar / Desativar / Desinstalar / Detalhes por add-on, tudo persistido localmente.
+  - Cada add-on de playlist cria e sincroniza automaticamente sua lista no Gerenciador de M3U; add-ons de EPG registram a fonte XMLTV do repositório.
+
+  Formato de manifest aceito (`addons.json`):
+  ```json
+  {
+    "repository": { "id": "repo-vikings", "name": "Vikings Repo", "author": "comunidade", "version": "1.0.0" },
+    "addons": [
+      { "id": "vikings.tv", "name": "Vikings TV", "type": "playlist", "url": "https://.../lista.m3u", "epg": "https://.../epg.xml.gz", "icon": "https://.../logo.png", "description": "Lista principal" },
+      { "id": "vikings.epg", "name": "Vikings EPG", "type": "epg", "url": "https://.../epg.xml.gz" }
+    ]
+  }
+  ```
+- ✅ **Gerenciador de M3U:**
+  - Adicione playlists por URL (com EPG XMLTV opcional), ative/desative, atualize, exclua — tudo com contagem de canais, status e última atualização.
+  - **Parser M3U compatível Kodi:** `#EXTINF` (tvg-id, tvg-logo, group-title), `#EXTGRP`, `#EXTVLCOPT` (User-Agent/Referer), `#KODIPROP`, atributos sem aspas, EPG via `url-tvg`.
+  - Cache offline dos canais por lista (resiliente a quedas), com proteção de tamanho.
+  - **Navegador de canais das listas:** busca com debounce, filtro por grupos, alternância lista/grade e **player dedicado** com canal anterior/próximo, cabeçalhos HTTP da entrada e alternância de proporção.
+
 ## Tecnologias
 
 - Flutter estável (3.24+)
@@ -55,6 +83,9 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
 lib/
   main.dart
   models/
+    addon.dart
+    m3u_playlist.dart
+    m3u_channel.dart
     channel.dart
     stream.dart
     logo.dart
@@ -64,10 +95,15 @@ lib/
   services/
     iptv_api_service.dart
     epg_service.dart
+    m3u_parser_service.dart
+    m3u_service.dart
+    addon_service.dart
   repositories/
     channel_repository.dart
   providers/
     channel_provider.dart
+    m3u_playlist_provider.dart
+    addon_provider.dart
     favorites_provider.dart
     recent_channels_provider.dart
     epg_provider.dart
@@ -75,7 +111,12 @@ lib/
     country_helper.dart
     category_helper.dart
   screens/
+    main_menu_screen.dart
     home_screen.dart
+    addons_screen.dart
+    m3u_manager_screen.dart
+    m3u_channel_browser_screen.dart
+    m3u_player_screen.dart
     player_screen.dart
     video_player_widget.dart
     favorites_screen.dart
