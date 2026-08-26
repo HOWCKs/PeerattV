@@ -85,11 +85,18 @@ class M3uParserService {
         pendingName = (pendingName == null || pendingName.trim().isEmpty)
             ? (attrs['tvg-name'] ?? 'Sem nome')
             : pendingName.trim();
-        pendingLogo = _clean(attrs['tvg-logo']);
-        pendingGroup = _clean(attrs['group-title']);
-        pendingTvgId = _clean(attrs['tvg-id']);
-        pendingUserAgent = _clean(attrs['user-agent']);
-        pendingReferrer = _clean(attrs['http-referrer'] ?? attrs['referrer']);
+        // Só sobrescreve quando o atributo existe — assim valores vindos de
+        // #EXTGRP / #EXTVLCOPT pendentes não são descartados pelo EXTINF.
+        final logo = _clean(attrs['tvg-logo']);
+        if (logo != null) pendingLogo = logo;
+        final group = _clean(attrs['group-title']);
+        if (group != null) pendingGroup = group;
+        final tvg = _clean(attrs['tvg-id']);
+        if (tvg != null) pendingTvgId = tvg;
+        final ua = _clean(attrs['user-agent']);
+        if (ua != null) pendingUserAgent = ua;
+        final ref = _clean(attrs['http-referrer'] ?? attrs['referrer']);
+        if (ref != null) pendingReferrer = ref;
         hasPendingEntry = true;
         continue;
       }
