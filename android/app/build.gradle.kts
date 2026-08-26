@@ -1,5 +1,7 @@
-plugins {
-    id("com.android.application")
+# cole o conteúdo acima
+git add android/app/build.gradle.kts git commit -m "fix: remove sourceSets que quebrava build AGP 
+8.3.0"lugins {
+git push origin main    id("com.android.application")
     id("kotlin-android")
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -16,10 +18,6 @@ android {
 
     kotlinOptions {
         jvmTarget = "1.8"
-    }
-
-    sourceSets {
-        main.java.srcDirs += "src/main/kotlin"
     }
 
     defaultConfig {
