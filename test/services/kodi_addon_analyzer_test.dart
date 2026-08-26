@@ -39,7 +39,17 @@ void main() {
     });
 
     test('retorna null sem datadir ou versão', () {
-      expect(KodiRepoService.zipUrlFor(_addon(datadir: null)), isNull);
+      final noDatadir = Addon(
+        id: 'plugin.video.demo',
+        name: 'Demo',
+        type: AddonType.kodi,
+        url: 'https://x.com/addons.xml',
+        version: '2.1.4',
+        repoId: 'r',
+        repoName: 'R',
+        repoDataDir: null,
+      );
+      expect(KodiRepoService.zipUrlFor(noDatadir), isNull);
       final noVersion = Addon(
         id: 'plugin.video.demo',
         name: 'Demo',
