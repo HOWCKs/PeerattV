@@ -25,7 +25,8 @@ Uint8List _zip(Map<String, String> files) {
     final bytes = utf8.encode(content);
     archive.addFile(ArchiveFile(name, bytes.length, bytes));
   });
-  return Uint8List.fromList(ZipEncoder().encode(archive));
+  final encoded = ZipEncoder().encode(archive);
+  return Uint8List.fromList(encoded!);
 }
 
 void main() {
