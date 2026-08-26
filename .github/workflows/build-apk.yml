@@ -22,26 +22,21 @@ jobs:
           flutter-version: 3.24.5
           cache: true
 
-      - name: Flutter doctor
-        run: flutter doctor -v
-
-      - name: Pub get
-        run: flutter pub get
-
-      - name: Analyze
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
-
-      - name: Tests
-        run: flutter test --reporter=expanded
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test --reporter=expanded
 
       - name: Build APK
-        run: flutter build apk --release
+        run: |
+          set -o pipefail
+          flutter build apk --release --verbose 2>&1 | tee build_error.txt
+          echo "EXIT_CODE=${PIPESTATUS[0]}" >> build_error.txt
 
       - name: List outputs
         if: always()
         run: |
           ls -R build/app/outputs/ || echo "no outputs"
-          find build -name "*.apk" -type f
+          find build -name "*.apk" || echo "no apk found"
 
       - name: Upload APK
         if: always()
@@ -49,4 +44,12 @@ jobs:
         with:
           name: peerattv-apk-release
           path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
+          if-no-files-found: warn
+
+      - name: Upload error log TXT
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-error-log
+          path: build_error.txt
+          if-no-files-found: warn
