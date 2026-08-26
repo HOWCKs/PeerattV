@@ -40,6 +40,28 @@ class M3uService {
 
   M3uService({http.Client? client}) : _client = client ?? http.Client();
 
+  /// Normaliza URLs comuns antes do download.
+  ///
+  /// Links de página do GitHub (`github.com/u/r/blob/branch/path` ou
+  /// `.../raw/...`) são convertidos para o endereço raw correspondente
+  /// (`raw.githubusercontent.com`), evitando o erro clássico de baixar HTML.
+  static String normalizeUrl(String url) {
+    final trimmed = url.trim();
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+      return trimmed;
+    }
+    final host = uri.host.toLowerCase();
+    if (host == 'github.com' || host == 'www.github.com') {
+      final seg = uri.pathSegments;
+      if (seg.length >= 5 && (seg[2] == 'blob' || seg[2] == 'raw')) {
+        final rest = seg.sublist(3).join('/');
+        return 'https://raw.githubusercontent.com/${seg[0]}/${seg[1]}/$rest';
+      }
+    }
+    return trimmed;
+  }
+
   /// Baixa e faz o parse de uma playlist M3U.
   Future<M3uFetchResult> fetchPlaylist(
     String url, {
@@ -230,7 +252,8 @@ class M3uService {
   }
 
   Future<_FetchTextResult> _fetchText(String url) async {
-    final uri = Uri.tryParse(url);
+    final normalized = normalizeUrl(url);
+    final uri = Uri.tryParse(normalized);
     if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
       return const _FetchTextResult(ok: false, error: 'URL inválida (use http/https).');
     }

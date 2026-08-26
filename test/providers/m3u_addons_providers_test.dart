@@ -217,6 +217,37 @@ void main() {
       expect(provider.lastError, isNotNull);
     });
 
+    test('addRepo/refreshRepo expõem o conteúdo do repositório', () async {
+      const manifest = '{"repository": {"id": "repo-vikings", "name": "Vikings Repo"},'
+          '"addons": ['
+          '{"id": "vikings.tv", "name": "Vikings TV", "type": "playlist", "url": "https://x.com/vikings.m3u"},'
+          '{"id": "vikings.epg", "name": "Vikings EPG", "type": "epg", "url": "https://x.com/epg.xml.gz"}]}';
+      final provider = AddonProvider(
+        service: AddonService(
+          m3uService: M3uService(
+            client: MockClient((request) async {
+              if (request.url.toString().contains('addons.json')) {
+                return http.Response.bytes(utf8.encode(manifest), 200);
+              }
+              return http.Response.bytes(utf8.encode(_m3uContent), 200);
+            }),
+          ),
+        ),
+      );
+      await provider.load();
+      expect(provider.addonsForRepo('repo-vikings'), isEmpty);
+
+      await provider.addRepo('https://raw.github.com/v/addons.json');
+      final repoId = provider.repos.first.id;
+      expect(provider.addonsForRepo(repoId).length, 2);
+
+      await provider.refreshRepo(repoId);
+      expect(provider.addonsForRepo(repoId).length, 2);
+
+      await provider.removeRepo(repoId);
+      expect(provider.addonsForRepo(repoId), isEmpty);
+    });
+
     test('removeRepo desinstala add-ons do repositório', () async {
       final provider = AddonProvider(
         service: AddonService(

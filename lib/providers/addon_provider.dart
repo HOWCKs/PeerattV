@@ -17,6 +17,9 @@ class AddonProvider extends ChangeNotifier {
 
   List<AddonRepo> _repos = [];
   List<Addon> _installed = [];
+  /// Conteúdo conhecido de cada repositório (add-ons disponíveis para
+  /// instalação), preenchido ao adicionar/atualizar o repo.
+  final Map<String, List<Addon>> _repoAddons = {};
   bool _busy = false;
   String? _lastError;
   String? _lastMessage;
@@ -26,6 +29,9 @@ class AddonProvider extends ChangeNotifier {
   bool get busy => _busy;
   String? get lastError => _lastError;
   String? get lastMessage => _lastMessage;
+
+  /// Add-ons disponíveis (não necessariamente instalados) de um repositório.
+  List<Addon> addonsForRepo(String repoId) => _repoAddons[repoId] ?? const [];
 
   bool isInstalled(String addonId) => _installed.any((a) => a.id == addonId);
 
@@ -102,6 +108,7 @@ class AddonProvider extends ChangeNotifier {
       } else {
         _repos.add(repo);
       }
+      _repoAddons[repo.id] = result.addons;
       await _service.saveRepos(_repos);
       _lastMessage = 'Repositório "${repo.name}" adicionado (${result.addons.length} add-on/s).';
       return result.addons;
@@ -133,6 +140,7 @@ class AddonProvider extends ChangeNotifier {
           await _service.saveRepos(_repos);
         }
       }
+      _repoAddons[repoId] = result.addons;
       return result.addons;
     } finally {
       _busy = false;
@@ -142,6 +150,7 @@ class AddonProvider extends ChangeNotifier {
 
   Future<void> removeRepo(String repoId) async {
     _repos.removeWhere((r) => r.id == repoId);
+    _repoAddons.remove(repoId);
     // Desinstala também os add-ons vindos desse repositório (comportamento Kodi).
     _installed.removeWhere((a) => a.repoId == repoId);
     await _service.saveRepos(_repos);

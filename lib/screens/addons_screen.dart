@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -12,7 +10,8 @@ import '../services/addon_service.dart';
 /// Tela de Add-ons estilo Kodi com três abas:
 /// - Instalados: gerencia add-ons instalados (ativar/desativar/desinstalar);
 /// - Catálogo: presets embutidos (Vikings, KelTec, iptv-org...);
-/// - Repositórios: adiciona/gerencia repositórios por URL (manifest ou M3U).
+/// - Repositórios: adiciona/gerencia repositórios por URL e instala o
+///   conteúdo deles (como no Kodi).
 class AddonsScreen extends StatelessWidget {
   const AddonsScreen({super.key});
 
@@ -47,6 +46,51 @@ class AddonsScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Instalação compartilhada (catálogo e repositórios)
+// ---------------------------------------------------------------------------
+
+class AddonInstaller {
+  /// Instala o add-on e, quando for playlist, cria/sincroniza a lista M3U
+  /// e baixa o conteúdo imediatamente — com feedback do resultado.
+  static Future<void> install(
+    BuildContext context,
+    Addon addon, {
+    bool silent = false,
+  }) async {
+    final provider = context.read<AddonProvider>();
+    final m3u = context.read<M3uPlaylistProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    await provider.installAddon(addon);
+    if (addon.type != AddonType.playlist) {
+      if (!silent) {
+        messenger.showSnackBar(SnackBar(
+          content: Text('Add-on "${addon.name}" instalado.'),
+        ));
+      }
+      return;
+    }
+
+    await m3u.upsertFromAddon(addon);
+    final refreshed = await m3u.refreshPlaylist('addon:${addon.id}');
+    if (silent) return;
+
+    final pl = refreshed ?? m3u.playlistById('addon:${addon.id}');
+    final ok = pl != null && pl.channelCount > 0 && pl.lastError == null;
+    messenger.showSnackBar(SnackBar(
+      backgroundColor: ok ? null : const Color(0xFF7A2E2E),
+      content: Text(
+        ok
+            ? '"${addon.name}" instalado: ${pl.channelCount} canais carregados.'
+            : '"${addon.name}" instalado, mas a lista falhou: '
+                '${pl?.lastError ?? m3u.lastError ?? "sem canais"}.',
+        style: const TextStyle(fontSize: 12.5),
+      ),
+    ));
   }
 }
 
@@ -279,7 +323,6 @@ class _CatalogTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<AddonProvider>();
     final catalog = AddonService.catalog;
 
     return ListView.builder(
@@ -287,7 +330,7 @@ class _CatalogTab extends StatelessWidget {
       itemCount: catalog.length,
       itemBuilder: (context, index) {
         final entry = catalog[index];
-        final installed = provider.isInstalled(entry.id);
+        final installed = context.watch<AddonProvider>().isInstalled(entry.id);
         return _CatalogCard(entry: entry, installed: installed);
       },
     );
@@ -359,32 +402,50 @@ class _CatalogCard extends StatelessWidget {
   }
 
   Future<void> _install(BuildContext context) async {
-    final provider = context.read<AddonProvider>();
-    final m3uProvider = context.read<M3uPlaylistProvider>();
-    final messenger = ScaffoldMessenger.of(context);
-
-    String url = entry.presetUrl ?? '';
-    if (url.isEmpty) {
-      final input = await _askUrl(context);
-      if (input == null || input.trim().isEmpty) return;
-      url = input.trim();
+    // Presets com URL pronta (iptv-org): instalação direta.
+    if (entry.presetUrl != null) {
+      await AddonInstaller.install(context, entry.toAddon());
+      return;
     }
 
-    final addon = entry.toAddon().copyWith(url: url);
-    final ok = await provider.installAddon(addon);
-    if (!ok) return;
+    // Presets comunitários (Vikings, KelTec, repo próprio): valida a URL
+    // baixando o repositório — manifest JSON (com vários add-ons para
+    // escolher) ou arquivo M3U direto (add-on único).
+    final provider = context.read<AddonProvider>();
+    var url = '';
+    while (true) {
+      if (!context.mounted) return;
+      final input = await _askUrl(context, initial: url);
+      if (input == null || input.trim().isEmpty) return;
+      url = input.trim();
 
-    if (addon.type == AddonType.playlist) {
-      await m3uProvider.upsertFromAddon(addon);
-      unawaited(m3uProvider.refreshPlaylist('addon:${addon.id}'));
-      messenger.showSnackBar(SnackBar(
-        content: Text('Add-on "${addon.name}" instalado. Baixando lista…'),
-      ));
+      if (!context.mounted) return;
+      final addons = await provider.addRepo(url, name: entry.name);
+
+      if (addons.isEmpty) {
+        if (!context.mounted) return;
+        final retry = await _showInstallError(
+          context,
+          provider.lastError ?? 'Não foi possível ler o repositório.',
+        );
+        if (retry != true) return;
+        continue; // pede outra URL
+      }
+
+      if (!context.mounted) return;
+      final chosen =
+          addons.length == 1 ? addons : await _pickAddons(context, addons);
+      if (chosen == null || chosen.isEmpty) return;
+      for (final a in chosen) {
+        if (!context.mounted) return;
+        await AddonInstaller.install(context, a);
+      }
+      return;
     }
   }
 
-  Future<String?> _askUrl(BuildContext context) {
-    final controller = TextEditingController();
+  Future<String?> _askUrl(BuildContext context, {String initial = ''}) {
+    final controller = TextEditingController(text: initial);
     return showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -405,7 +466,9 @@ class _CatalogCard extends StatelessWidget {
                 labelText: 'URL do repositório ou lista',
                 hintText: entry.urlHint,
                 border: const OutlineInputBorder(),
-                helperText: 'Manifest JSON (addons.json) ou arquivo .m3u',
+                helperText: 'addons.json, arquivo .m3u ou link do GitHub '
+                    '(github.com/blob é convertido para raw)',
+                helperMaxLines: 2,
               ),
             ),
           ],
@@ -414,9 +477,94 @@ class _CatalogCard extends StatelessWidget {
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text),
-            child: const Text('Instalar'),
+            child: const Text('Continuar'),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<bool> _showInstallError(BuildContext context, String error) async {
+    final result = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Não foi possível instalar'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(error, style: const TextStyle(fontSize: 12.5, color: Colors.redAccent)),
+                const SizedBox(height: 10),
+                const Text(
+                  'Dicas:\n'
+                  '• Use o link "raw" do arquivo no GitHub '
+                  '(o app converte links github.com/blob automaticamente);\n'
+                  '• Aceita manifest JSON ("addons") ou arquivo .m3u direto;\n'
+                  '• Teste a URL no navegador: ela deve baixar texto puro.',
+                  style: TextStyle(fontSize: 12, color: Colors.white60),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Tentar outra URL'),
+              ),
+            ],
+          ),
+        );
+    return result ?? false;
+  }
+
+  Future<List<Addon>?> _pickAddons(BuildContext context, List<Addon> addons) {
+    final selected = <String, bool>{
+      for (final a in addons) a.id: a.type == AddonType.playlist,
+    };
+    return showDialog<List<Addon>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('Conteúdo do repositório'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final a in addons)
+                  CheckboxListTile(
+                    value: selected[a.id] ?? false,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    dense: true,
+                    title: Text(
+                      a.name,
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      a.typeLabel +
+                          (a.description != null && a.description!.isNotEmpty
+                              ? ' • ${a.description}'
+                              : ''),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    onChanged: (v) => setState(() => selected[a.id] = v ?? false),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                ctx,
+                addons.where((a) => selected[a.id] == true).toList(),
+              ),
+              child: const Text('Instalar selecionados'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -443,7 +591,7 @@ class _ReposTab extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Repositórios no estilo Kodi: informe a URL de um manifest '
-                  '(addons.json) ou de um arquivo M3U.',
+                  '(addons.json) ou de um arquivo M3U e instale o conteúdo.',
                   style: const TextStyle(fontSize: 12, color: Colors.white54),
                 ),
               ),
@@ -499,10 +647,7 @@ class _ReposTab extends StatelessWidget {
                   itemCount: repos.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
-                    final repo = repos[index];
-                    final installedCount =
-                        provider.installedByRepo(repo.id).length;
-                    return _RepoCard(repo: repo, installedCount: installedCount);
+                    return _RepoCard(repo: repos[index]);
                   },
                 ),
         ),
@@ -521,7 +666,8 @@ class _ReposTab extends StatelessWidget {
           children: [
             const Text(
               'Cole a URL do repositório. Formatos aceitos: manifest JSON '
-              '(com "repository" e "addons") ou um arquivo .m3u direto.',
+              '(com "repository" e "addons") ou um arquivo .m3u direto. '
+              'Links github.com/blob são convertidos para raw.',
               style: TextStyle(fontSize: 12.5, color: Colors.white60),
             ),
             const SizedBox(height: 12),
@@ -552,16 +698,19 @@ class _ReposTab extends StatelessWidget {
   }
 }
 
+/// Card de um repositório: mostra o conteúdo (add-ons) com instalação por
+/// item, além de atualizar/remover o repo.
 class _RepoCard extends StatelessWidget {
   final AddonRepo repo;
-  final int installedCount;
 
-  const _RepoCard({required this.repo, required this.installedCount});
+  const _RepoCard({required this.repo});
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.read<AddonProvider>();
+    final provider = context.watch<AddonProvider>();
     final m3uProvider = context.read<M3uPlaylistProvider>();
+    final addons = provider.addonsForRepo(repo.id);
+    final installedIds = provider.installed.map((a) => a.id).toSet();
 
     return Card(
       child: Padding(
@@ -579,6 +728,27 @@ class _RepoCard extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
                     overflow: TextOverflow.ellipsis,
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Atualizar conteúdo',
+                  icon: provider.busy
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.sync, color: Colors.white70, size: 20),
+                  onPressed: provider.busy
+                      ? null
+                      : () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final found = await provider.refreshRepo(repo.id);
+                          messenger.showSnackBar(SnackBar(
+                            content: Text(found.isEmpty
+                                ? (provider.lastError ?? 'Nenhum add-on encontrado.')
+                                : '${found.length} add-on(s) disponível(is).'),
+                          ));
+                        },
                 ),
                 IconButton(
                   tooltip: 'Remover repositório',
@@ -606,7 +776,7 @@ class _RepoCard extends StatelessWidget {
                     if (confirmed == true) {
                       // Captura os add-ons ANTES da remoção para limpar as listas.
                       final repoAddons = provider
-                          .installedByRepo(repo.id)
+                          .addonsForRepo(repo.id)
                           .where((a) => a.type == AddonType.playlist)
                           .toList();
                       await provider.removeRepo(repo.id);
@@ -626,17 +796,81 @@ class _RepoCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '$installedCount add-on(s) instalado(s)'
-              '${repo.lastRefresh != null ? ' • verificado ${_fmt(repo.lastRefresh!)}' : ''}',
+              addons.isEmpty
+                  ? 'Conteúdo não carregado'
+                  : '${addons.length} add-on(s) disponível(is) • '
+                      '${installedIds.intersection(addons.map((a) => a.id).toSet()).length} instalado(s)',
               style: const TextStyle(fontSize: 11, color: Colors.white54),
             ),
+            const SizedBox(height: 4),
+            if (addons.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: TextButton.icon(
+                  icon: const Icon(Icons.download_rounded, size: 18),
+                  label: const Text('Carregar conteúdo do repositório'),
+                  onPressed: provider.busy
+                      ? null
+                      : () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final found = await provider.refreshRepo(repo.id);
+                          messenger.showSnackBar(SnackBar(
+                            content: Text(found.isEmpty
+                                ? (provider.lastError ?? 'Nenhum add-on encontrado.')
+                                : '${found.length} add-on(s) disponível(is).'),
+                          ));
+                        },
+                ),
+              )
+            else
+              Column(
+                children: [
+                  for (final addon in addons)
+                    ListTile(
+                      dense: true,
+                      contentPadding: const EdgeInsets.only(right: 4),
+                      leading: Icon(
+                        addon.type == AddonType.epg
+                            ? Icons.calendar_month_rounded
+                            : Icons.playlist_play_rounded,
+                        color: addon.type == AddonType.epg
+                            ? Colors.tealAccent
+                            : Colors.deepOrangeAccent,
+                        size: 22,
+                      ),
+                      title: Text(
+                        addon.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13.5, color: Colors.white),
+                      ),
+                      subtitle: Text(
+                        addon.typeLabel +
+                            (addon.description != null && addon.description!.isNotEmpty
+                                ? ' • ${addon.description}'
+                                : ''),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 10.5, color: Colors.white38),
+                      ),
+                      trailing: installedIds.contains(addon.id)
+                          ? const Icon(Icons.check_circle, color: Colors.tealAccent, size: 20)
+                          : FilledButton.tonal(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.deepOrange.withOpacity(0.16),
+                                foregroundColor: Colors.deepOrangeAccent,
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                minimumSize: const Size(0, 32),
+                              ),
+                              onPressed: () => AddonInstaller.install(context, addon),
+                              child: const Text('Instalar', style: TextStyle(fontSize: 12)),
+                            ),
+                    ),
+                ],
+              ),
           ],
         ),
       ),
     );
   }
-
-  String _fmt(DateTime dt) =>
-      '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')} '
-      '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
 }

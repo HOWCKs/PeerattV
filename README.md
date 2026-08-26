@@ -45,7 +45,7 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Badges em tempo real: canais iptv-org carregados, listas M3U ativas e add-ons instalados.
   - Auto-refresh das listas M3U desatualizadas (> 6h) em background e sincronização add-ons ⇄ listas no arranque.
 - ✅ **Motor de Add-ons estilo Kodi (Vikings / KelTec):**
-  - **Repositórios no estilo Kodi:** adicione qualquer repo por URL — aceita **manifest JSON** (formato abaixo) ou um **arquivo M3U direto** (vira add-on de lista única).
+  - **Repositórios no estilo Kodi:** adicione qualquer repo por URL — aceita **manifest JSON** (formato abaixo) ou um **arquivo M3U direto** (vira add-on de lista única). Links `github.com/blob` são convertidos para `raw.githubusercontent.com` automaticamente; a instalação **valida a URL baixando o repositório** e mostra o conteúdo (add-ons) com instalação por item — sem instalação às cegas.
   - **Catálogo embutido:** presets iptv-org oficiais instaláveis em 1 toque (🇧🇷 Brasil, 🇵🇹 Portugal, Notícias, Esportes, Filmes, Infantil, Música, Documentários, Língua Portuguesa) **+ presets comunitários Vikings ⚔️ e KelTec 🛠️** (URL do repo informada por você na instalação, pois endereços comunitários mudam com frequência).
   - Instalar / Ativar / Desativar / Desinstalar / Detalhes por add-on, tudo persistido localmente.
   - Cada add-on de playlist cria e sincroniza automaticamente sua lista no Gerenciador de M3U; add-ons de EPG registram a fonte XMLTV do repositório.

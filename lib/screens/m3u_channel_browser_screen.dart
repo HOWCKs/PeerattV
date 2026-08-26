@@ -6,6 +6,7 @@ import '../models/m3u_channel.dart';
 import '../models/m3u_playlist.dart';
 import '../providers/m3u_playlist_provider.dart';
 import '../widgets/search_bar.dart';
+import 'm3u_manager_screen.dart';
 import 'm3u_player_screen.dart';
 
 /// Navegador de canais das listas M3U.
@@ -102,7 +103,7 @@ class _M3uChannelBrowserScreenState extends State<M3uChannelBrowserScreen> {
               ],
             ),
           ),
-          Expanded(child: _buildList(channels, playlist)),
+          Expanded(child: _buildBody(context, provider, playlist, channels)),
         ],
       ),
     );
@@ -176,6 +177,113 @@ class _M3uChannelBrowserScreenState extends State<M3uChannelBrowserScreen> {
           ),
       ],
     );
+  }
+
+  Widget _buildBody(
+    BuildContext context,
+    M3uPlaylistProvider provider,
+    M3uPlaylist? playlist,
+    List<M3uChannel> channels,
+  ) {
+    if (playlist != null) {
+      final refreshing = provider.isRefreshing(playlist.id);
+
+      if (refreshing && channels.isEmpty) {
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: const [
+              CircularProgressIndicator(),
+              SizedBox(height: 14),
+              Text(
+                'Atualizando lista…',
+                style: TextStyle(color: Colors.white54, fontSize: 13),
+              ),
+            ],
+          ),
+        );
+      }
+
+      if (channels.isEmpty) {
+        final error = playlist.lastError;
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  error != null ? Icons.error_outline_rounded : Icons.tv_off_outlined,
+                  size: 54,
+                  color: error != null
+                      ? Colors.redAccent.withOpacity(0.75)
+                      : Colors.white24,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  error != null ? 'Falha ao carregar a lista' : 'Lista vazia',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                if (error != null)
+                  Text(
+                    error,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+                  ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Confira a URL no Gerenciador de M3U ou na tela de Add-ons. '
+                  'No GitHub, prefira o link "raw" do arquivo.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white38, fontSize: 12),
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Tentar novamente'),
+                  onPressed: () => provider.refreshPlaylist(playlist.id),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+    } else if (channels.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.tv_off_outlined, size: 54, color: Colors.white24),
+              const SizedBox(height: 12),
+              const Text(
+                'Nenhuma lista habilitada.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white54, fontSize: 13),
+              ),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                icon: const Icon(Icons.playlist_add_check_rounded),
+                label: const Text('Abrir Gerenciador de M3U'),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const M3uManagerScreen()),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return _buildList(channels, playlist);
   }
 
   Widget _buildList(List<M3uChannel> channels, M3uPlaylist? playlist) {
