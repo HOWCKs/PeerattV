@@ -239,12 +239,37 @@ class KodiRepoService {
           : uri?.host ?? 'Repositório Kodi';
     }
 
+    // Propaga o datadir do repositório pai para todos os add-ons (layout de
+    // mirror Kodi: {datadir}{id}/{id}-{version}.zip) — usado pelo analisador
+    // de conteúdo para baixar o zip do add-on.
+    final parentDatadir =
+        addons.map((a) => a.repoDataDir).firstWhere((d) => d != null, orElse: () => null);
+    if (parentDatadir != null) {
+      for (var i = 0; i < addons.length; i++) {
+        if (addons[i].repoDataDir == null) {
+          addons[i] = addons[i].copyWith(repoDataDir: parentDatadir);
+        }
+      }
+    }
+
     return KodiRepoParseResult(
       addons: addons,
       repoName: stripBbCode(repoName),
       repoAuthor: repoAuthor,
       repoVersion: repoVersion,
     );
+  }
+
+  /// URL do zip do add-on no mirror (layout Kodi:
+  /// `{datadir}{id}/{id}-{version}.zip`).
+  static String? zipUrlFor(Addon addon) {
+    final dir = addon.repoDataDir;
+    final version = addon.version;
+    if (dir == null || dir.isEmpty || version == null || version.isEmpty) {
+      return null;
+    }
+    final base = dir.endsWith('/') ? dir : '$dir/';
+    return '$base${addon.id}/${addon.id}-$version.zip';
   }
 
   static _ExtData _parseExtension(XmlElement ext) {

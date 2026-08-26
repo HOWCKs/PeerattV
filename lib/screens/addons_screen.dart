@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/addon.dart';
 import '../providers/addon_provider.dart';
 import '../providers/m3u_playlist_provider.dart';
+import '../services/kodi_addon_analyzer.dart';
 import '../services/addon_service.dart';
 import '../services/kodi_repo_service.dart';
 
@@ -124,6 +125,183 @@ class AddonInstaller {
   }
 }
 
+/// Analisa o zip do add-on Kodi procurando listas reproduzíveis (M3U,
+/// Xtream, EPG) — inclusive dentro de camadas ofuscadas — e oferece a
+/// importação para o Gerenciador de M3U. Para scrapers puros, explica
+/// com transparência que o conteúdo roda apenas dentro do Kodi.
+Future<void> analyzeKodiAddonContent(BuildContext context, Addon addon) async {
+  final m3u = context.read<M3uPlaylistProvider>();
+  final messenger = ScaffoldMessenger.of(context);
+
+  // Progresso
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Analisando add-on…'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const CircularProgressIndicator(),
+          const SizedBox(height: 14),
+          Text(
+            'Baixando e analisando o zip de "${addon.name}".\n'
+            'Tentando desofuscar camadas de código…',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12.5, color: Colors.white60),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  final analyzer = KodiAddonAnalyzer();
+  final report = await analyzer.analyze(addon);
+  analyzer.dispose();
+
+  if (!context.mounted) return;
+  Navigator.of(context, rootNavigator: true).pop(); // fecha progresso
+
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => _AnalysisReportDialog(report: report, addon: addon),
+  );
+
+  if (report.hasPlaylists) {
+    messenger.showSnackBar(SnackBar(
+      content: Text(
+          '${report.m3uUrls.length + report.xtreamUrls.length} lista(s) '
+          'encontrada(s) — adicione pelo diálogo.'),
+    ));
+  }
+}
+
+class _AnalysisReportDialog extends StatelessWidget {
+  final KodiContentReport report;
+  final Addon addon;
+
+  const _AnalysisReportDialog({required this.report, required this.addon});
+
+  @override
+  Widget build(BuildContext context) {
+    final m3u = context.read<M3uPlaylistProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    return AlertDialog(
+      title: Text('Conteúdo de "${addon.name}"'),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            if (!report.ok)
+              Text('Falha: ${report.error}',
+                  style: const TextStyle(color: Colors.redAccent, fontSize: 12.5))
+            else ...[
+              Text(
+                '${report.filesScanned} arquivo(s) analisado(s) • '
+                '${report.layersDecoded} camada(s) de ofuscação decodificada(s)',
+                style: const TextStyle(fontSize: 11.5, color: Colors.white38),
+              ),
+              const SizedBox(height: 10),
+              if (report.hasPlaylists) ...[
+                const Text(
+                  'Listas reproduzíveis encontradas:',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 6),
+                for (final url in report.m3uUrls.take(10))
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.playlist_play_rounded, color: Colors.tealAccent),
+                    title: Text('Lista M3U', style: const TextStyle(fontSize: 13)),
+                    subtitle: Text(url.toString(), maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 10.5, color: Colors.white38)),
+                    trailing: FilledButton.tonal(
+                      onPressed: () async {
+                        final pl = await m3u.addPlaylist(
+                            name: addon.name, url: url.toString());
+                        messenger.showSnackBar(SnackBar(
+                          content: Text(pl != null && pl.channelCount > 0
+                              ? 'Lista adicionada: ${pl.channelCount} canais!'
+                              : (m3u.lastError ?? 'Lista adicionada, mas sem canais.')),
+                        ));
+                      },
+                      child: const Text('Adicionar'),
+                    ),
+                  ),
+                for (final url in report.xtreamUrls.take(6))
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.dns_rounded, color: Colors.lightBlueAccent),
+                    title: Text('Endpoint Xtream', style: const TextStyle(fontSize: 13)),
+                    subtitle: Text(url.toString(), maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 10.5, color: Colors.white38)),
+                    trailing: FilledButton.tonal(
+                      onPressed: () async {
+                        final pl = await m3u.addPlaylist(
+                            name: '${addon.name} (Xtream)', url: url.toString());
+                        messenger.showSnackBar(SnackBar(
+                          content: Text(pl != null && pl.channelCount > 0
+                              ? 'Lista adicionada: ${pl.channelCount} canais!'
+                              : (m3u.lastError ?? 'Sem canais — endpoint pode exigir login.')),
+                        ));
+                      },
+                      child: const Text('Adicionar'),
+                    ),
+                  ),
+                for (final url in report.epgUrls.take(4))
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.calendar_month_rounded, color: Colors.lightGreen),
+                    title: Text('EPG XMLTV', style: const TextStyle(fontSize: 13)),
+                    subtitle: Text(url.toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 10.5, color: Colors.white38)),
+                    trailing: const Icon(Icons.info_outline, size: 16, color: Colors.white24),
+                  ),
+              ] else ...[
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.deepOrange.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.deepOrange.withOpacity(0.35)),
+                  ),
+                  child: const Text(
+                    'Este add-on NÃO contém lista M3U/EPG embutida. Ele é um '
+                    'scraper em Python ofuscado que navega sites e resolve links '
+                    'em tempo de execução — esse tipo de conteúdo roda somente '
+                    'dentro do Kodi.\n\n'
+                    'No PeerattV, o caminho reproduzível continua sendo: fontes '
+                    'M3U (Gerenciador) e os repositórios que distribuem listas.',
+                    style: TextStyle(fontSize: 12, color: Colors.white70),
+                  ),
+                ),
+                if (report.sourceSites.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  const Text('Fontes que o add-on consulta (informativo):',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  for (final site in report.sourceSites.take(8))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 1),
+                      child: Text('• $site',
+                          style: const TextStyle(fontSize: 11, color: Colors.white38)),
+                    ),
+                ],
+              ],
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fechar')),
+      ],
+    );
+  }
+}
+
+
 // ---------------------------------------------------------------------------
 // Aba: Instalados
 // ---------------------------------------------------------------------------
@@ -214,6 +392,13 @@ class _AddonCard extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (addon.type == AddonType.kodi)
+              IconButton(
+                tooltip: 'Analisar conteúdo (procurar listas)',
+                icon: const Icon(Icons.travel_explore_rounded,
+                    color: Colors.lightBlueAccent, size: 22),
+                onPressed: () => analyzeKodiAddonContent(context, addon),
+              ),
             Switch(
               value: addon.enabled,
               activeColor: Colors.deepOrangeAccent,
