@@ -7,7 +7,7 @@ void main() {
   test('DIAG parser', () {
     final sb = StringBuffer();
 
-    void check(String tag, Object got, Object want) {
+    void check(String tag, Object? got, Object? want) {
       final ok = got.toString() == want.toString();
       sb.write('$tag:${ok ? 'OK' : 'FAIL[got=$got]'} ');
     }
