@@ -146,10 +146,8 @@ class KodiRepoService {
       String? provides;
       String? summary;
       String? description;
-      String? platform;
       String? sourceUrl;
       String? iconRaw;
-      String? fanartRaw;
 
       String? repoInfo;
       String? repoChecksum;
@@ -171,20 +169,15 @@ class KodiRepoService {
           case 'backwards-compatibility':
             break;
           case 'extension':
-            _parseExtension(
-              el,
-              baseDir: baseDir,
-              provides: (v) => provides ??= v,
-              summary: (v) => summary ??= v,
-              description: (v) => description ??= v,
-              platform: (v) => platform ??= v,
-              sourceUrl: (v) => sourceUrl ??= v,
-              icon: (v) => iconRaw ??= v,
-              fanart: (v) => fanartRaw ??= v,
-              repoInfo: (v) => repoInfo ??= v,
-              repoChecksum: (v) => repoChecksum ??= v,
-              repoDatadir: (v) => repoDatadir ??= v,
-            );
+            final d = _parseExtension(el);
+            provides ??= d.provides;
+            summary ??= d.summary;
+            description ??= d.description;
+            sourceUrl ??= d.sourceUrl;
+            iconRaw ??= d.icon;
+            repoInfo ??= d.repoInfo;
+            repoChecksum ??= d.repoChecksum;
+            repoDatadir ??= d.repoDatadir;
             break;
         }
       }
@@ -254,20 +247,8 @@ class KodiRepoService {
     );
   }
 
-  static void _parseExtension(
-    XmlElement ext, {
-    required String baseDir,
-    required void Function(String) provides,
-    required void Function(String) summary,
-    required void Function(String) description,
-    required void Function(String) platform,
-    required void Function(String) sourceUrl,
-    required void Function(String) icon,
-    required void Function(String) fanart,
-    required void Function(String) repoInfo,
-    required void Function(String) repoChecksum,
-    required void Function(String) repoDatadir,
-  }) {
+  static _ExtData _parseExtension(XmlElement ext) {
+    final d = _ExtData();
     final point = (ext.getAttribute('point') ?? '').trim();
 
     if (point == 'xbmc.addon.repository') {
@@ -276,12 +257,9 @@ class KodiRepoService {
       // minversion) — comportamento de um Kodi atual.
       final dirs = ext.findElements('dir').toList();
       if (dirs.isEmpty) {
-        final info = _textOf(ext, 'info');
-        if (info != null) repoInfo(info);
-        final checksum = _textOf(ext, 'checksum');
-        if (checksum != null) repoChecksum(checksum);
-        final datadir = _textOf(ext, 'datadir');
-        if (datadir != null) repoDatadir(datadir);
+        d.repoInfo = _textOf(ext, 'info');
+        d.repoChecksum = _textOf(ext, 'checksum');
+        d.repoDatadir = _textOf(ext, 'datadir');
       } else {
         dirs.sort((a, b) {
           final av = _versionKey(a.getAttribute('minversion') ?? '0');
@@ -289,45 +267,36 @@ class KodiRepoService {
           return bv.compareTo(av); // maior minversion primeiro
         });
         final chosen = dirs.first;
-        final info = _textOf(chosen, 'info');
-        if (info != null) repoInfo(info);
-        final checksum = _textOf(chosen, 'checksum');
-        if (checksum != null) repoChecksum(checksum);
-        final datadir = _textOf(chosen, 'datadir');
-        if (datadir != null) repoDatadir(datadir);
+        d.repoInfo = _textOf(chosen, 'info');
+        d.repoChecksum = _textOf(chosen, 'checksum');
+        d.repoDatadir = _textOf(chosen, 'datadir');
       }
-      return;
+      return d;
     }
 
     if (point == 'xbmc.addon.metadata' || point == 'kodi.addon.metadata') {
-      final platformEl = _textOf(ext, 'platform');
-      if (platformEl != null) platform(platformEl);
-      final source = _textOf(ext, 'source');
-      if (source != null) sourceUrl(source);
+      d.platform = _textOf(ext, 'platform');
+      d.sourceUrl = _textOf(ext, 'source');
 
-      final assets = ext.findElements('assets').toList();
-      for (final assetsEl in assets) {
-        final iconV = _textOf(assetsEl, 'icon');
-        if (iconV != null) icon(iconV);
-        final fanartV = _textOf(assetsEl, 'fanart');
-        if (fanartV != null) fanart(fanartV);
+      for (final assetsEl in ext.findElements('assets')) {
+        d.icon ??= _textOf(assetsEl, 'icon');
+        d.fanart ??= _textOf(assetsEl, 'fanart');
       }
 
-      final summaryV = _pickLocalized(ext, 'summary');
-      if (summaryV != null) summary(summaryV);
-      final descV = _pickLocalized(ext, 'description');
-      if (descV != null) description(descV);
-      return;
+      d.summary = _pickLocalized(ext, 'summary');
+      d.description = _pickLocalized(ext, 'description');
+      return d;
     }
 
     // Fontes de conteúdo: pluginsource/script/service/etc.
     final providesEl = _textOf(ext, 'provides');
     if (providesEl != null) {
-      provides(providesEl);
+      d.provides = providesEl;
     } else if (point.startsWith('xbmc.python.pluginsource') ||
         point.startsWith('xbmc.service')) {
-      provides(point.contains('pluginsource') ? 'video' : 'service');
+      d.provides = point.contains('pluginsource') ? 'video' : 'service';
     }
+    return d;
   }
 
   /// Escolhe o texto do elemento priorizando idioma pt_br → pt → en →
@@ -383,6 +352,20 @@ class KodiRepoService {
     }
     return key;
   }
+}
+
+/// Dados coletados de uma `<extension>` do addons.xml.
+class _ExtData {
+  String? provides;
+  String? summary;
+  String? description;
+  String? platform;
+  String? sourceUrl;
+  String? icon;
+  String? fanart;
+  String? repoInfo;
+  String? repoChecksum;
+  String? repoDatadir;
 }
 
 class KodiRepoParseResult {
