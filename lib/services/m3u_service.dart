@@ -245,8 +245,18 @@ class M3uService {
           statusCode: response.statusCode,
         );
       }
-      // Listas costumam ser UTF-8 mesmo sem charset no content-type.
-      final body = utf8.decode(response.bodyBytes, allowMalformed: true);
+      // Codificação: respeita charset explícito do content-type; sem charset,
+      // usa UTF-8 (padrão de facto das listas IPTV), tolerando bytes inválidos.
+      final contentType = response.headers['content-type'];
+      String body;
+      final charsetMatch =
+          contentType != null ? RegExp(r'charset=([\w-]+)', caseSensitive: false).firstMatch(contentType) : null;
+      final encoding = charsetMatch != null ? Encoding.getByName(charsetMatch.group(1)) : null;
+      if (encoding != null && encoding.name != 'utf-8') {
+        body = encoding.decode(response.bodyBytes);
+      } else {
+        body = utf8.decode(response.bodyBytes, allowMalformed: true);
+      }
       return _FetchTextResult(ok: true, body: body, statusCode: response.statusCode);
     } catch (e) {
       return _FetchTextResult(ok: false, error: 'Falha ao baixar: $e');

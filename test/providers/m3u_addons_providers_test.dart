@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:peerattv/models/addon.dart';
@@ -26,7 +28,7 @@ void main() {
       final provider = M3uPlaylistProvider(
         service: M3uService(
           client: MockClient((request) async =>
-              http.Response(_m3uContent, 200)),
+              http.Response.bytes(utf8.encode(_m3uContent), 200)),
         ),
       );
       await provider.loadPlaylists();
@@ -44,7 +46,7 @@ void main() {
     test('URL com erro HTTP registra lastError e mantém a lista', () async {
       final provider = M3uPlaylistProvider(
         service: M3uService(
-          client: MockClient((request) async => http.Response('not found', 404)),
+          client: MockClient((request) async => http.Response.bytes(utf8.encode('not found'), 404)),
         ),
       );
       await provider.loadPlaylists();
@@ -59,7 +61,7 @@ void main() {
     test('enable/disable afeta combinedChannels', () async {
       final provider = M3uPlaylistProvider(
         service: M3uService(
-          client: MockClient((request) async => http.Response(_m3uContent, 200)),
+          client: MockClient((request) async => http.Response.bytes(utf8.encode(_m3uContent), 200)),
         ),
       );
       await provider.loadPlaylists();
@@ -76,7 +78,7 @@ void main() {
     test('removePlaylist limpa lista e canais', () async {
       final provider = M3uPlaylistProvider(
         service: M3uService(
-          client: MockClient((request) async => http.Response(_m3uContent, 200)),
+          client: MockClient((request) async => http.Response.bytes(utf8.encode(_m3uContent), 200)),
         ),
       );
       await provider.loadPlaylists();
@@ -90,7 +92,7 @@ void main() {
     test('upsertFromAddon cria lista vinculada ao add-on', () async {
       final provider = M3uPlaylistProvider(
         service: M3uService(
-          client: MockClient((request) async => http.Response(_m3uContent, 200)),
+          client: MockClient((request) async => http.Response.bytes(utf8.encode(_m3uContent), 200)),
         ),
       );
       await provider.loadPlaylists();
@@ -125,7 +127,7 @@ void main() {
       final provider = AddonProvider(
         service: AddonService(
           m3uService: M3uService(
-            client: MockClient((request) async => http.Response(_m3uContent, 200)),
+            client: MockClient((request) async => http.Response.bytes(utf8.encode(_m3uContent), 200)),
           ),
         ),
       );
@@ -166,9 +168,9 @@ void main() {
           m3uService: M3uService(
             client: MockClient((request) async {
               if (request.url.toString().contains('addons.json')) {
-                return http.Response(manifest, 200);
+                return http.Response.bytes(utf8.encode(manifest), 200);
               }
-              return http.Response(_m3uContent, 200);
+              return http.Response.bytes(utf8.encode(_m3uContent), 200);
             }),
           ),
         ),
@@ -187,7 +189,7 @@ void main() {
       final provider = AddonProvider(
         service: AddonService(
           m3uService: M3uService(
-            client: MockClient((request) async => http.Response(_m3uContent, 200)),
+            client: MockClient((request) async => http.Response.bytes(utf8.encode(_m3uContent), 200)),
           ),
         ),
       );
@@ -204,7 +206,7 @@ void main() {
       final provider = AddonProvider(
         service: AddonService(
           m3uService: M3uService(
-            client: MockClient((request) async => http.Response('<html>404</html>', 200)),
+            client: MockClient((request) async => http.Response.bytes(utf8.encode('<html>404</html>'), 200)),
           ),
         ),
       );
@@ -219,7 +221,7 @@ void main() {
       final provider = AddonProvider(
         service: AddonService(
           m3uService: M3uService(
-            client: MockClient((request) async => http.Response(_m3uContent, 200)),
+            client: MockClient((request) async => http.Response.bytes(utf8.encode(_m3uContent), 200)),
           ),
         ),
       );
