@@ -1,8 +1,6 @@
-# cole o conteúdo acima
-git add android/app/build.gradle.kts git commit -m "fix: remove sourceSets que quebrava build AGP 
-8.3.0"lugins {
-git push origin main    id("com.android.application")
-    id("kotlin-android")
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
     id("dev.flutter.flutter-gradle-plugin")
 }
 
@@ -22,7 +20,7 @@ android {
 
     defaultConfig {
         applicationId = "com.howcks.peerattv"
-        minSdk = flutter.minSdkVersion
+        minSdk = 21
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
