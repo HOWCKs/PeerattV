@@ -1,8 +1,12 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/enriched_channel.dart';
 import '../providers/channel_provider.dart';
+import '../providers/epg_provider.dart';
 import '../providers/favorites_provider.dart';
+import '../providers/recent_channels_provider.dart';
+import '../utils/country_helper.dart';
 import '../widgets/channel_card.dart';
 import '../widgets/error_view.dart';
 import '../widgets/loading_view.dart';
@@ -24,8 +28,22 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<ChannelProvider>().loadChannels();
+      context.read<ChannelProvider>().loadChannels().then((_) {
+        _preloadEpg();
+      });
     });
+  }
+
+  void _preloadEpg() {
+    if (!mounted) return;
+    final channels = context.read<ChannelProvider>().filteredChannels.take(15).toList();
+    final names = {for (final c in channels) c.channel.id: c.channel.name};
+    final cats = {for (final c in channels) c.channel.id: c.channel.categories};
+    context.read<EpgProvider>().preloadBatch(
+          channels.map((c) => c.channel.id).toList(),
+          names: names,
+          categories: cats,
+        );
   }
 
   @override
@@ -64,8 +82,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: Consumer2<ChannelProvider, FavoritesProvider>(
-        builder: (context, channelProvider, favoritesProvider, child) {
+      body: Consumer3<ChannelProvider, FavoritesProvider, RecentChannelsProvider>(
+        builder: (context, channelProvider, favoritesProvider, recentsProvider, child) {
           final state = channelProvider.state;
 
           return Column(
@@ -77,24 +95,44 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     ChannelSearchBar(
                       initialQuery: channelProvider.searchQuery,
-                      onChanged: (q) => channelProvider.setSearchQuery(q),
-                      onClear: () => channelProvider.setSearchQuery(''),
+                      onChanged: (q) {
+                        channelProvider.setSearchQuery(q);
+                        _preloadEpg();
+                      },
+                      onClear: () {
+                        channelProvider.setSearchQuery('');
+                        _preloadEpg();
+                      },
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     FilterChips(
                       countries: channelProvider.availableCountries,
                       categories: channelProvider.availableCategories,
                       selectedCountry: channelProvider.selectedCountry,
                       selectedCategory: channelProvider.selectedCategory,
-                      onCountryChanged: channelProvider.setCountry,
-                      onCategoryChanged: channelProvider.setCategory,
-                      onClearFilters: channelProvider.clearFilters,
+                      onlyHls: channelProvider.onlyHls,
+                      onCountryChanged: (c) {
+                        channelProvider.setCountry(c);
+                        _preloadEpg();
+                      },
+                      onCategoryChanged: (cat) {
+                        channelProvider.setCategory(cat);
+                        _preloadEpg();
+                      },
+                      onOnlyHlsChanged: (v) {
+                        channelProvider.setOnlyHls(v);
+                        _preloadEpg();
+                      },
+                      onClearFilters: () {
+                        channelProvider.clearFilters();
+                        _preloadEpg();
+                      },
                     ),
                     const SizedBox(height: 8),
                     Row(
                       children: [
                         Text(
-                          '${channelProvider.filteredChannels.length} canais',
+                          '${channelProvider.filteredChannels.length} canais encontrados',
                           style: const TextStyle(color: Colors.white54, fontSize: 12),
                         ),
                         const Spacer(),
@@ -108,14 +146,91 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
+
+              // Recent Channels Row (if any)
+              if (recentsProvider.hasRecents && channelProvider.searchQuery.isEmpty && channelProvider.selectedCountry == null && channelProvider.selectedCategory == null)
+                _buildRecentsRow(channelProvider, recentsProvider),
+
               const Divider(height: 1, color: Colors.white12),
-              // Content
+
+              // Main Channels Content
               Expanded(
                 child: _buildContent(context, channelProvider, favoritesProvider, state),
               ),
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildRecentsRow(ChannelProvider channelProvider, RecentChannelsProvider recentsProvider) {
+    final allChannelsMap = {for (final c in channelProvider.allChannels) c.channel.id: c};
+    final recentChannels = recentsProvider.recentIds
+        .map((id) => allChannelsMap[id])
+        .whereType<EnrichedChannel>()
+        .take(10)
+        .toList();
+
+    if (recentChannels.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      color: const Color(0xFF161616),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.history, size: 14, color: Colors.deepPurpleAccent),
+              const SizedBox(width: 4),
+              const Text(
+                'Assistidos Recentemente',
+                style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold),
+              ),
+              const Spacer(),
+              InkWell(
+                onTap: () => recentsProvider.clearRecents(),
+                child: const Text('Limpar', style: TextStyle(color: Colors.white38, fontSize: 11)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 42,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: recentChannels.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final enriched = recentChannels[index];
+                final flag = CountryHelper.getCountryFlag(enriched.channel.country);
+
+                return ActionChip(
+                  avatar: enriched.logoUrl != null
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: CachedNetworkImage(
+                            imageUrl: enriched.logoUrl!,
+                            width: 18,
+                            height: 18,
+                            fit: BoxFit.contain,
+                            errorWidget: (_, __, ___) => const Icon(Icons.tv, size: 14),
+                          ),
+                        )
+                      : Text(flag, style: const TextStyle(fontSize: 12)),
+                  label: Text(
+                    enriched.channel.name,
+                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                  ),
+                  backgroundColor: const Color(0xFF222222),
+                  side: const BorderSide(color: Colors.white12),
+                  onPressed: () => _openPlayer(context, enriched),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -132,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return const LoadingView();
       case ChannelLoadState.error:
         return ErrorView(
-          message: provider.errorMessage ?? 'Erro desconhecido ao carregar canais',
+          message: provider.errorMessage ?? 'Erro ao carregar canais',
           onRetry: () => provider.retry(),
           showCacheInfo: true,
         );

@@ -18,6 +18,7 @@ class ChannelProvider extends ChangeNotifier {
   String _searchQuery = '';
   String? _selectedCountry;
   String? _selectedCategory;
+  bool _onlyHls = false;
   DateTime? _lastUpdated;
 
   // Getters
@@ -28,6 +29,7 @@ class ChannelProvider extends ChangeNotifier {
   String get searchQuery => _searchQuery;
   String? get selectedCountry => _selectedCountry;
   String? get selectedCategory => _selectedCategory;
+  bool get onlyHls => _onlyHls;
   DateTime? get lastUpdated => _lastUpdated;
   bool get isLoading => _state == ChannelLoadState.loading;
 
@@ -59,8 +61,9 @@ class ChannelProvider extends ChangeNotifier {
       _allChannels = channels;
       _lastUpdated = await _repository.getLastCacheTime();
       _applyFilters();
-      
-      if (_filteredChannels.isEmpty && _allChannels.isNotEmpty && (_searchQuery.isNotEmpty || _selectedCountry != null || _selectedCategory != null)) {
+
+      if (_filteredChannels.isEmpty && _allChannels.isNotEmpty &&
+          (_searchQuery.isNotEmpty || _selectedCountry != null || _selectedCategory != null || _onlyHls)) {
         _state = ChannelLoadState.empty;
       } else if (_allChannels.isEmpty) {
         _state = ChannelLoadState.empty;
@@ -70,7 +73,6 @@ class ChannelProvider extends ChangeNotifier {
     } catch (e) {
       _state = ChannelLoadState.error;
       _errorMessage = e.toString();
-      // If we have cached data still in _allChannels? No, we try to keep previous
       if (_allChannels.isNotEmpty) {
         _applyFilters();
         if (_filteredChannels.isNotEmpty) {
@@ -103,10 +105,17 @@ class ChannelProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setOnlyHls(bool value) {
+    _onlyHls = value;
+    _applyFilters();
+    notifyListeners();
+  }
+
   void clearFilters() {
     _searchQuery = '';
     _selectedCountry = null;
     _selectedCategory = null;
+    _onlyHls = false;
     _applyFilters();
     notifyListeners();
   }
@@ -122,14 +131,21 @@ class ChannelProvider extends ChangeNotifier {
     }
 
     if (_selectedCountry != null && _selectedCountry!.isNotEmpty) {
-      result = result.where((e) => e.channel.country == _selectedCountry).toList();
+      final target = _selectedCountry!.toUpperCase();
+      result = result.where((e) => e.channel.country.toUpperCase() == target).toList();
     }
 
     if (_selectedCategory != null && _selectedCategory!.isNotEmpty) {
-      result = result.where((e) => e.channel.categories.contains(_selectedCategory)).toList();
+      result = result.where((e) => e.channel.categories.any(
+            (c) => c.toLowerCase() == _selectedCategory!.toLowerCase(),
+          )).toList();
     }
 
-    // Optional: prioritize channels with HLS streams
+    if (_onlyHls) {
+      result = result.where((e) => e.hasHlsStream).toList();
+    }
+
+    // Prioritize channels with HLS streams and alphabetical sort
     result.sort((a, b) {
       final aHas = a.hasHlsStream ? 0 : 1;
       final bHas = b.hasHlsStream ? 0 : 1;

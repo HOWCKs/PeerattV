@@ -3,11 +3,31 @@ import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
 import '../models/stream.dart';
 
+enum PlayerAspectRatioMode {
+  fit16x9('16:9 (Padrão)', 16 / 9, BoxFit.contain),
+  fit4x3('4:3 (Clássico)', 4 / 3, BoxFit.contain),
+  fill('Preencher (Zoom)', null, BoxFit.cover),
+  stretch('Esticar', null, BoxFit.fill),
+  contain('Ajustar Original', null, BoxFit.contain);
+
+  final String label;
+  final double? ratio;
+  final BoxFit fit;
+
+  const PlayerAspectRatioMode(this.label, this.ratio, this.fit);
+}
+
 class VideoPlayerWidget extends StatefulWidget {
   final ChannelStream stream;
   final Function(String)? onError;
+  final PlayerAspectRatioMode aspectRatioMode;
 
-  const VideoPlayerWidget({super.key, required this.stream, this.onError});
+  const VideoPlayerWidget({
+    super.key,
+    required this.stream,
+    this.onError,
+    this.aspectRatioMode = PlayerAspectRatioMode.fit16x9,
+  });
 
   @override
   State<VideoPlayerWidget> createState() => _VideoPlayerWidgetState();
@@ -33,6 +53,18 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     if (oldWidget.stream.url != widget.stream.url) {
       _disposeControllers();
       _initializePlayer();
+    } else if (oldWidget.aspectRatioMode != widget.aspectRatioMode) {
+      // Re-configure chewie aspect ratio
+      _updateChewieRatio();
+    }
+  }
+
+  void _updateChewieRatio() {
+    if (_videoController != null && _isInitialized) {
+      setState(() {
+        _chewieController?.dispose();
+        _createChewieController();
+      });
     }
   }
 
@@ -79,7 +111,6 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
 
       _videoController = controller;
 
-      // Add listener for buffering and errors
       _videoController!.addListener(() {
         final value = _videoController!.value;
         if (value.hasError) {
@@ -104,53 +135,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
 
       if (!mounted) return;
 
-      // Check if video has valid size
-      if (_videoController!.value.duration == Duration.zero) {
-        // Some HLS streams may have zero duration initially, still allow playback
-      }
-
-      _chewieController = ChewieController(
-        videoPlayerController: _videoController!,
-        autoPlay: true,
-        looping: false,
-        allowFullScreen: true,
-        allowMuting: true,
-        showControls: true,
-        materialProgressColors: ChewieProgressColors(
-          playedColor: Colors.deepPurpleAccent,
-          handleColor: Colors.deepPurpleAccent,
-          backgroundColor: Colors.white24,
-          bufferedColor: Colors.white38,
-        ),
-        placeholder: Container(
-          color: Colors.black,
-          child: const Center(child: CircularProgressIndicator()),
-        ),
-        errorBuilder: (context, errorMessage) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.error_outline, size: 48, color: Colors.redAccent),
-                  const SizedBox(height: 12),
-                  const Text('Erro ao reproduzir', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  Text(errorMessage, style: const TextStyle(color: Colors.white70, fontSize: 12), textAlign: TextAlign.center),
-                  const SizedBox(height: 16),
-                  ElevatedButton.icon(
-                    onPressed: _retry,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Tentar novamente'),
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.deepPurple, foregroundColor: Colors.white),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      );
+      _createChewieController();
 
       setState(() {
         _isInitialized = true;
@@ -168,6 +153,64 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     }
   }
 
+  void _createChewieController() {
+    final double targetRatio = widget.aspectRatioMode.ratio ??
+        (_videoController!.value.aspectRatio > 0 ? _videoController!.value.aspectRatio : 16 / 9);
+
+    _chewieController = ChewieController(
+      videoPlayerController: _videoController!,
+      autoPlay: true,
+      looping: false,
+      allowFullScreen: true,
+      allowMuting: true,
+      showControls: true,
+      aspectRatio: targetRatio,
+      materialProgressColors: ChewieProgressColors(
+        playedColor: Colors.deepPurpleAccent,
+        handleColor: Colors.deepPurpleAccent,
+        backgroundColor: Colors.white24,
+        bufferedColor: Colors.white38,
+      ),
+      placeholder: Container(
+        color: Colors.black,
+        child: const Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 12),
+              Text('Iniciando stream...', style: TextStyle(color: Colors.white70, fontSize: 13)),
+            ],
+          ),
+        ),
+      ),
+      errorBuilder: (context, errorMessage) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.error_outline, size: 48, color: Colors.redAccent),
+                const SizedBox(height: 12),
+                const Text('Erro ao reproduzir', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Text(errorMessage, style: const TextStyle(color: Colors.white70, fontSize: 12), textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: _retry,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Tentar novamente'),
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.deepPurple, foregroundColor: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _retry() {
     _disposeControllers();
     _initializePlayer();
@@ -182,34 +225,28 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, size: 48, color: Colors.redAccent),
+              const Icon(Icons.error_outline, size: 44, color: Colors.redAccent),
+              const SizedBox(height: 10),
+              const Text(
+                'Stream indisponível',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _errorMessage ?? 'Não foi possível reproduzir este canal no momento.',
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 12),
-              const Text('Stream indisponível', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Text(
-                _errorMessage ?? 'Não foi possível reproduzir este canal. O stream pode estar offline, bloqueado geograficamente ou com formato incompatível.',
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'URL: ${widget.stream.url}',
-                style: const TextStyle(color: Colors.white38, fontSize: 10),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  ElevatedButton.icon(
-                    onPressed: _retry,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Tentar novamente'),
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.deepPurple, foregroundColor: Colors.white),
-                  ),
-                ],
+              ElevatedButton.icon(
+                onPressed: _retry,
+                icon: const Icon(Icons.refresh, size: 18),
+                label: const Text('Tentar novamente'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.deepPurple,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                ),
               ),
             ],
           ),
@@ -236,7 +273,16 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
 
     return Stack(
       children: [
-        Chewie(controller: _chewieController!),
+        Center(
+          child: FittedBox(
+            fit: widget.aspectRatioMode.fit,
+            child: SizedBox(
+              width: _videoController!.value.size.width > 0 ? _videoController!.value.size.width : 1280,
+              height: _videoController!.value.size.height > 0 ? _videoController!.value.size.height : 720,
+              child: Chewie(controller: _chewieController!),
+            ),
+          ),
+        ),
         if (_isBuffering)
           Container(
             color: Colors.black45,
