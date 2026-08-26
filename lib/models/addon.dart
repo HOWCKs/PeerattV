@@ -269,3 +269,47 @@ class Addon {
     }
   }
 }
+
+class AddonCatalogEntry {
+  final String id;
+  final String name;
+  final String description;
+  final AddonType type;
+  final String? presetUrl;
+  final String? presetEpgUrl;
+  final String? iconUrl;
+  final String emoji;
+  final bool community;
+  final String urlHint;
+
+  const AddonCatalogEntry({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.type,
+    this.presetUrl,
+    this.presetEpgUrl,
+    this.iconUrl,
+    required this.emoji,
+    this.community = false,
+    this.urlHint = 'https://exemplo.com/lista.m3u',
+  });
+
+  Addon toAddon() {
+    return Addon(
+      id: id,
+      name: name,
+      type: type,
+      url: presetUrl ?? '',
+      epgUrl: presetEpgUrl,
+      iconUrl: iconUrl,
+      description: description,
+      author: community ? 'Comunidade' : 'iptv-org',
+      version: '1.0.0',
+      repoId: community ? 'community' : 'peerattv.catalog',
+      repoName: community ? 'Repositórios da comunidade' : 'Catálogo PeerattV',
+      enabled: true,
+      installedAt: DateTime.now(),
+    );
+  }
+}

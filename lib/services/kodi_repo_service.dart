@@ -36,7 +36,7 @@ library;
 import 'package:xml/xml.dart';
 
 import '../models/addon.dart';
-import 'm3u_channel.dart';
+import '../models/m3u_channel.dart';
 
 class KodiRepoService {
   /// Classifica um add-on Kodi pelo id/extension points.
