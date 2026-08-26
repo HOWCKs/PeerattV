@@ -173,16 +173,17 @@ class M3uParserService {
     return rest;
   }
 
-  /// Nome do canal = texto após a primeira vírgula fora de aspas.
+  /// Nome do canal = texto após a vírgula separadora (fora de aspas).
+  /// [attrsLength] é o comprimento do trecho de atributos — que é exatamente
+  /// o índice da vírgula dentro de `rest`.
   static String? _nameOfExtInf(String line, int attrsLength) {
     final colon = line.indexOf(':');
     if (colon < 0) return null;
     final rest = line.substring(colon + 1);
-    final start = rest.length - attrsLength;
-    if (start < 0 || start >= rest.length) return null;
-    // `start` aponta para a vírgula separadora (quando existir).
-    final name = rest.substring(start + (rest[start] == ',' ? 1 : 0));
-    return name.trim();
+    final commaIdx = attrsLength;
+    if (commaIdx >= rest.length) return null; // sem vírgula → sem nome
+    if (rest[commaIdx] != ',') return null; // defensivo
+    return rest.substring(commaIdx + 1).trim();
   }
 
   static Map<String, String> _parseAttrs(String input) {
