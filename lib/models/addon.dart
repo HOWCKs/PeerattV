@@ -1,27 +1,42 @@
 /// Modelos do motor de Add-ons estilo Kodi.
 ///
-/// O motor é genérico: um "repositório" é qualquer URL que retorne um
-/// manifest JSON (formato PeerattV, ver README) ou diretamente um arquivo
-/// M3U. Add-ons do tipo `playlist` alimentam o Gerenciador de M3U e os
-/// add-ons do tipo `epg` guardam fontes de guia de programação (XMLTV).
+/// O motor é genérico e aceita três formatos de repositório:
+/// - Manifest JSON PeerattV ("addons.json", ver README);
+/// - Arquivo M3U direto (vira add-on de lista única);
+/// - **`addons.xml` nativo do Kodi** (repositórios como Vikings, com
+///   `xbmc.addon.repository`, plugins, scripts etc. — ver KodiRepoService).
 library;
 
-enum AddonType { playlist, epg }
+enum AddonType { playlist, epg, repository, kodi }
 
 AddonType addonTypeFromString(String? value) {
   switch (value) {
     case 'epg':
       return AddonType.epg;
+    case 'repository':
+      return AddonType.repository;
+    case 'kodi':
+      return AddonType.kodi;
     case 'playlist':
     default:
       return AddonType.playlist;
   }
 }
 
-String addonTypeToString(AddonType type) =>
-    type == AddonType.epg ? 'epg' : 'playlist';
+String addonTypeToString(AddonType type) {
+  switch (type) {
+    case AddonType.epg:
+      return 'epg';
+    case AddonType.repository:
+      return 'repository';
+    case AddonType.kodi:
+      return 'kodi';
+    case AddonType.playlist:
+      return 'playlist';
+  }
+}
 
-/// Repositório de add-ons (equivalente a um "repo" Kodi).
+/// Repositório de add-ons (equivalente a um "repo" Kodi / fonte).
 class AddonRepo {
   final String id;
   final String name;
@@ -93,7 +108,16 @@ class AddonRepo {
   }
 }
 
-/// Um add-on instalável (fonte de playlist M3U ou de EPG).
+/// Um add-on instalável.
+///
+/// Tipos:
+/// - [AddonType.playlist]: fonte M3U que alimenta o Gerenciador de M3U;
+/// - [AddonType.epg]: fonte de guia XMLTV;
+/// - [AddonType.repository]: add-on `xbmc.addon.repository` do Kodi — ao
+///   instalar, registra a fonte (`repoInfoUrl`) para navegar/instalar;
+/// - [AddonType.kodi]: plugin/script/recurso Kodi (Python) — instalado como
+///   entrada de catálogo (não é executável no PeerattV, que não embute o
+///   interpretador do Kodi).
 class Addon {
   final String id;
   final String name;
@@ -109,6 +133,20 @@ class Addon {
   final bool enabled;
   final DateTime? installedAt;
 
+  // ---- Metadados específicos do formato Kodi (addons.xml) ------------------
+  /// Conteúdo do plugin: video / audio / image / executable / multiple...
+  final String? provides;
+  /// Dependências (`<import addon="xbmc.python" version="3.0.0"/>`).
+  final List<String> dependencies;
+  /// URL do addons.xml de um add-on de repositório.
+  final String? repoInfoUrl;
+  /// Data dir de downloads zipados do repositório.
+  final String? repoDataDir;
+  /// Checksum (addons.xml.md5) do repositório.
+  final String? repoChecksumUrl;
+  /// Site do autor (`<source>` do metadata Kodi).
+  final String? sourceUrl;
+
   Addon({
     required this.id,
     required this.name,
@@ -123,7 +161,13 @@ class Addon {
     required this.repoName,
     this.enabled = true,
     this.installedAt,
-  });
+    this.provides,
+    List<String>? dependencies,
+    this.repoInfoUrl,
+    this.repoDataDir,
+    this.repoChecksumUrl,
+    this.sourceUrl,
+  }) : dependencies = dependencies ?? const [];
 
   Addon copyWith({
     String? name,
@@ -134,6 +178,10 @@ class Addon {
     String? version,
     bool? enabled,
     DateTime? installedAt,
+    String? repoInfoUrl,
+    String? repoDataDir,
+    String? repoChecksumUrl,
+    String? sourceUrl,
   }) {
     return Addon(
       id: id,
@@ -149,6 +197,12 @@ class Addon {
       repoName: repoName,
       enabled: enabled ?? this.enabled,
       installedAt: installedAt ?? this.installedAt,
+      provides: provides,
+      dependencies: dependencies,
+      repoInfoUrl: repoInfoUrl ?? this.repoInfoUrl,
+      repoDataDir: repoDataDir ?? this.repoDataDir,
+      repoChecksumUrl: repoChecksumUrl ?? this.repoChecksumUrl,
+      sourceUrl: sourceUrl ?? this.sourceUrl,
     );
   }
 
@@ -166,6 +220,12 @@ class Addon {
         'repo_name': repoName,
         'enabled': enabled,
         'installed_at': installedAt?.toIso8601String(),
+        'provides': provides,
+        'dependencies': dependencies,
+        'repo_info_url': repoInfoUrl,
+        'repo_data_dir': repoDataDir,
+        'repo_checksum_url': repoChecksumUrl,
+        'source_url': sourceUrl,
       };
 
   factory Addon.fromJson(Map<String, dynamic> json) {
@@ -183,56 +243,29 @@ class Addon {
       repoName: json['repo_name'] as String? ?? 'Catálogo PeerattV',
       enabled: json['enabled'] as bool? ?? true,
       installedAt: DateTime.tryParse(json['installed_at'] as String? ?? ''),
+      provides: json['provides'] as String?,
+      dependencies:
+          (json['dependencies'] as List?)?.map((e) => e.toString()).toList(),
+      repoInfoUrl: json['repo_info_url'] as String?,
+      repoDataDir: json['repo_data_dir'] as String?,
+      repoChecksumUrl: json['repo_checksum_url'] as String?,
+      sourceUrl: json['source_url'] as String?,
     );
   }
 
   /// Label amigável do tipo para exibição.
-  String get typeLabel => type == AddonType.epg ? 'EPG (XMLTV)' : 'Playlist M3U';
-}
-
-/// Entrada do catálogo embutido (presets como Vikings, KelTec e listas
-/// iptv-org). Quando [presetUrl] é nula, a instalação pede a URL ao usuário —
-/// padrão em add-ons comunitários cujos endereços mudam com frequência.
-class AddonCatalogEntry {
-  final String id;
-  final String name;
-  final String description;
-  final AddonType type;
-  final String? presetUrl;
-  final String? presetEpgUrl;
-  final String? iconUrl;
-  final String emoji;
-  final bool community;
-  final String urlHint;
-
-  const AddonCatalogEntry({
-    required this.id,
-    required this.name,
-    required this.description,
-    required this.type,
-    this.presetUrl,
-    this.presetEpgUrl,
-    this.iconUrl,
-    required this.emoji,
-    this.community = false,
-    this.urlHint = 'https://exemplo.com/lista.m3u',
-  });
-
-  Addon toAddon() {
-    return Addon(
-      id: id,
-      name: name,
-      type: type,
-      url: presetUrl ?? '',
-      epgUrl: presetEpgUrl,
-      iconUrl: iconUrl,
-      description: description,
-      author: community ? 'Comunidade' : 'iptv-org',
-      version: '1.0.0',
-      repoId: community ? 'community' : 'peerattv.catalog',
-      repoName: community ? 'Repositórios da comunidade' : 'Catálogo PeerattV',
-      enabled: true,
-      installedAt: DateTime.now(),
-    );
+  String get typeLabel {
+    switch (type) {
+      case AddonType.epg:
+        return 'EPG (XMLTV)';
+      case AddonType.repository:
+        return 'Repositório Kodi';
+      case AddonType.kodi:
+        return provides != null && provides!.trim().toLowerCase() == 'audio'
+            ? 'Plugin Kodi (áudio)'
+            : 'Plugin Kodi (Python)';
+      case AddonType.playlist:
+        return 'Playlist M3U';
+    }
   }
 }

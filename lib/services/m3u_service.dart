@@ -5,8 +5,11 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'dart:io' show GZipCodec;
+
 import '../models/addon.dart';
 import '../models/m3u_channel.dart';
+import 'kodi_repo_service.dart';
 import 'm3u_parser_service.dart';
 
 class M3uFetchResult {
@@ -40,27 +43,9 @@ class M3uService {
 
   M3uService({http.Client? client}) : _client = client ?? http.Client();
 
-  /// Normaliza URLs comuns antes do download.
-  ///
-  /// Links de página do GitHub (`github.com/u/r/blob/branch/path` ou
-  /// `.../raw/...`) são convertidos para o endereço raw correspondente
-  /// (`raw.githubusercontent.com`), evitando o erro clássico de baixar HTML.
-  static String normalizeUrl(String url) {
-    final trimmed = url.trim();
-    final uri = Uri.tryParse(trimmed);
-    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
-      return trimmed;
-    }
-    final host = uri.host.toLowerCase();
-    if (host == 'github.com' || host == 'www.github.com') {
-      final seg = uri.pathSegments;
-      if (seg.length >= 5 && (seg[2] == 'blob' || seg[2] == 'raw')) {
-        final rest = seg.sublist(3).join('/');
-        return 'https://raw.githubusercontent.com/${seg[0]}/${seg[1]}/$rest';
-      }
-    }
-    return trimmed;
-  }
+  /// Normaliza URLs comuns antes do download (delega ao helper compartilhado
+  /// com o parser Kodi): links `github.com/blob|raw` viram raw.
+  static String normalizeUrl(String url) => M3uServiceHelper.normalizeUrl(url);
 
   /// Baixa e faz o parse de uma playlist M3U.
   Future<M3uFetchResult> fetchPlaylist(
@@ -96,14 +81,38 @@ class M3uService {
   /// - Um arquivo M3U direto (vira um add-on de playlist única).
   Future<AddonManifestResult> fetchRepo(String url, {String? fallbackName}) async {
     final text = await _fetchText(url);
+
+    // Fonte "endereço" (ex.: https://vikingskoditeam.github.io): tenta os
+    // paths padrão de repositórios Kodi hospedados — inclusive quando o
+    // fetch direto falhou (404/HTML na raiz).
+    final directLooksBad = !text.ok ||
+        (text.body != null && M3uParserService.looksLikeHtml(text.body!));
+    if (directLooksBad) {
+      for (final candidate in KodiRepoService.sourceCandidates(url)) {
+        if (candidate == normalizeUrl(url)) continue;
+        final attempt = await _fetchText(candidate);
+        if (!attempt.ok || attempt.body == null) continue;
+        if (_looksLikeKodiAddonsXml(attempt.body!)) {
+          return _kodiManifest(attempt.body!, candidate);
+        }
+      }
+    }
+
     if (!text.ok) {
       return AddonManifestResult(ok: false, error: text.error);
     }
     final body = text.body!;
+
+    // Repositório nativo Kodi (addons.xml)?
+    if (_looksLikeKodiAddonsXml(body)) {
+      return _kodiManifest(body, normalizeUrl(url));
+    }
+
     if (M3uParserService.looksLikeHtml(body)) {
       return const AddonManifestResult(
         ok: false,
-        error: 'A URL retornou HTML. Use o link "raw" do arquivo.',
+        error: 'A URL retornou HTML. Use o link "raw" do arquivo ou o '
+            'endereço da fonte (pasta com addons.xml).',
       );
     }
 
@@ -112,7 +121,7 @@ class M3uService {
       final name = fallbackName ?? _guessNameFromUrl(url);
       final parsed = M3uParserService.parse(body, playlistId: 'repo-preview', playlistName: name);
       final repo = AddonRepo(
-        id: 'repo-${M3uChannel.stableHash(url).toRadixString(36)}',
+        id: M3uServiceHelper.repoIdFromUrl(url),
         name: name,
         url: url,
         author: null,
@@ -153,6 +162,39 @@ class M3uService {
       ok: false,
       error: 'Manifest JSON inválido (esperado um objeto).',
     );
+  }
+
+  static bool _looksLikeKodiAddonsXml(String body) {
+    final t = body.trimLeft();
+    if (!t.startsWith('<')) return false;
+    return RegExp(r'<addons[\s>/]', caseSensitive: false).hasMatch(t.substring(0, t.length));
+  }
+
+  AddonManifestResult _kodiManifest(String body, String xmlUrl) {
+    try {
+      final parsed = KodiRepoService.parseAddonsXml(body, xmlUrl: xmlUrl);
+      if (parsed.addons.isEmpty) {
+        return const AddonManifestResult(
+          ok: false,
+          error: 'addons.xml sem add-ons válidos.',
+        );
+      }
+      final repoId = M3uServiceHelper.repoIdFromUrl(xmlUrl);
+      final repo = AddonRepo(
+        id: repoId,
+        name: parsed.repoName,
+        url: xmlUrl,
+        author: parsed.repoAuthor,
+        version: parsed.repoVersion,
+        description:
+            'Repositório Kodi (addons.xml) com ${parsed.addons.length} add-on(s)',
+        addedAt: DateTime.now(),
+        lastRefresh: DateTime.now(),
+      );
+      return AddonManifestResult(ok: true, repo: repo, addons: parsed.addons);
+    } catch (e) {
+      return AddonManifestResult(ok: false, error: 'addons.xml inválido: $e');
+    }
   }
 
   AddonManifestResult _manifestFromJson(
@@ -267,6 +309,19 @@ class M3uService {
           error: 'Servidor respondeu HTTP ${response.statusCode}.',
           statusCode: response.statusCode,
         );
+      }
+      // Manifests Kodi podem vir compactados (.gz).
+      final isGz = uri.path.toLowerCase().endsWith('.gz') ||
+          response.bodyBytes.length >= 2 &&
+              response.bodyBytes[0] == 0x1f &&
+              response.bodyBytes[1] == 0x8b;
+      if (isGz) {
+        try {
+          final bodyGz = utf8.decode(GZipCodec().decode(response.bodyBytes), allowMalformed: true);
+          return _FetchTextResult(ok: true, body: bodyGz, statusCode: response.statusCode);
+        } catch (_) {
+          // segue com decodificação normal
+        }
       }
       // Codificação: respeita charset explícito do content-type; sem charset,
       // usa UTF-8 (padrão de facto das listas IPTV), tolerando bytes inválidos.

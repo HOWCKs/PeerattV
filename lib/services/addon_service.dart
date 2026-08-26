@@ -101,23 +101,26 @@ class AddonService {
       id: 'community.vikings',
       name: 'Vikings',
       description:
-          'Repositório comunitário brasileiro de listas IPTV (estilo Kodi). '
-          'Informe a URL do manifest (addons.json) ou de um arquivo .m3u do seu repositório.',
+          'Repositório oficial Vikings Build (formato Kodi addons.xml): '
+          'add-ons BR/PT, repositórios e listas. Endereço da fonte: '
+          'https://vikingskoditeam.github.io',
       type: AddonType.playlist,
+      presetUrl:
+          'https://raw.githubusercontent.com/vikingskoditeam/vikingskoditeam.github.io/master/matrix/addons.xml',
       emoji: '⚔️',
       community: true,
-      urlHint: 'https://raw.githubusercontent.com/usuario/vikings/main/addons.json',
+      urlHint: 'https://vikingskoditeam.github.io',
     ),
     AddonCatalogEntry(
       id: 'community.keltec',
       name: 'KelTec',
       description:
-          'Pacote comunitário de listas e guias (estilo Kodi). '
-          'Informe a URL do manifest (addons.json) ou de um arquivo .m3u do seu repositório.',
+          'Pacote comunitário de listas e guias (estilo Kodi). Aceita fonte '
+          'com addons.xml (Kodi), manifest JSON ou arquivo .m3u direto.',
       type: AddonType.playlist,
       emoji: '🛠️',
       community: true,
-      urlHint: 'https://raw.githubusercontent.com/usuario/keltec/main/addons.json',
+      urlHint: 'https://exemplo.com/addons.json',
     ),
     AddonCatalogEntry(
       id: 'community.custom',

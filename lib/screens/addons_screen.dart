@@ -6,6 +6,7 @@ import '../models/addon.dart';
 import '../providers/addon_provider.dart';
 import '../providers/m3u_playlist_provider.dart';
 import '../services/addon_service.dart';
+import '../services/kodi_repo_service.dart';
 
 /// Tela de Add-ons estilo Kodi com três abas:
 /// - Instalados: gerencia add-ons instalados (ativar/desativar/desinstalar);
@@ -54,8 +55,10 @@ class AddonsScreen extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 class AddonInstaller {
-  /// Instala o add-on e, quando for playlist, cria/sincroniza a lista M3U
-  /// e baixa o conteúdo imediatamente — com feedback do resultado.
+  /// Instala o add-on conforme o tipo:
+  /// - playlist: cria/sincroniza a lista M3U e baixa o conteúdo na hora;
+  /// - repository (Kodi): registra a fonte (addons.xml) para navegar/instalar;
+  /// - kodi (plugin/script Python): guarda no catálogo de instalados.
   static Future<void> install(
     BuildContext context,
     Addon addon, {
@@ -66,31 +69,58 @@ class AddonInstaller {
     final messenger = ScaffoldMessenger.of(context);
 
     await provider.installAddon(addon);
-    if (addon.type != AddonType.playlist) {
-      if (!silent) {
+
+    switch (addon.type) {
+      case AddonType.repository:
+        final infoUrl = addon.repoInfoUrl ?? addon.url;
+        final addons = await provider.addRepo(infoUrl, name: addon.name);
+        if (silent) return;
         messenger.showSnackBar(SnackBar(
-          content: Text('Add-on "${addon.name}" instalado.'),
+          content: Text(addons.isEmpty
+              ? 'Repositório "${addon.name}" instalado, mas a fonte falhou: '
+                  '${provider.lastError ?? "sem resposta"}.'
+              : 'Repositório "${addon.name}" adicionado — '
+                  '${addons.length} add-on(s) na aba Repositórios.'),
         ));
-      }
-      return;
+        return;
+
+      case AddonType.kodi:
+        if (silent) return;
+        messenger.showSnackBar(SnackBar(
+          content: Text(
+              '"${addon.name}" no catálogo de instalados. Plugins Kodi são '
+              'Python e rodam no Kodi; no PeerattV o conteúdo reproduzível '
+              'vem de listas M3U e repositórios.'),
+        ));
+        return;
+
+      case AddonType.epg:
+        if (!silent) {
+          messenger.showSnackBar(SnackBar(
+            content: Text('Add-on "${addon.name}" instalado.'),
+          ));
+        }
+        return;
+
+      case AddonType.playlist:
+        await m3u.upsertFromAddon(addon);
+        final refreshed = await m3u.refreshPlaylist('addon:${addon.id}');
+        if (silent) return;
+
+        final pl = refreshed ?? m3u.playlistById('addon:${addon.id}');
+        final ok = pl != null && pl.channelCount > 0 && pl.lastError == null;
+        messenger.showSnackBar(SnackBar(
+          backgroundColor: ok ? null : const Color(0xFF7A2E2E),
+          content: Text(
+            ok
+                ? '"${addon.name}" instalado: ${pl.channelCount} canais carregados.'
+                : '"${addon.name}" instalado, mas a lista falhou: '
+                    '${pl?.lastError ?? m3u.lastError ?? "sem canais"}.',
+            style: const TextStyle(fontSize: 12.5),
+          ),
+        ));
+        return;
     }
-
-    await m3u.upsertFromAddon(addon);
-    final refreshed = await m3u.refreshPlaylist('addon:${addon.id}');
-    if (silent) return;
-
-    final pl = refreshed ?? m3u.playlistById('addon:${addon.id}');
-    final ok = pl != null && pl.channelCount > 0 && pl.lastError == null;
-    messenger.showSnackBar(SnackBar(
-      backgroundColor: ok ? null : const Color(0xFF7A2E2E),
-      content: Text(
-        ok
-            ? '"${addon.name}" instalado: ${pl.channelCount} canais carregados.'
-            : '"${addon.name}" instalado, mas a lista falhou: '
-                '${pl?.lastError ?? m3u.lastError ?? "sem canais"}.',
-        style: const TextStyle(fontSize: 12.5),
-      ),
-    ));
   }
 }
 
@@ -222,12 +252,20 @@ class _AddonCard extends StatelessWidget {
                     final confirmed = await _confirm(
                       context,
                       'Desinstalar "${addon.name}"?',
-                      'A lista M3U correspondente também será removida.',
+                      addon.type == AddonType.repository
+                          ? 'A fonte do repositório também será removida da '
+                              'aba Repositórios.'
+                          : 'A lista M3U correspondente também será removida.',
                     );
                     if (confirmed == true) {
                       await provider.uninstallAddon(addon.id);
                       if (addon.type == AddonType.playlist) {
                         await m3uProvider.removeAddonPlaylist(addon.id);
+                      }
+                      if (addon.type == AddonType.repository) {
+                        final infoUrl = addon.repoInfoUrl ?? addon.url;
+                        await provider.removeRepo(
+                            M3uServiceHelper.repoIdFromUrl(infoUrl));
                       }
                     }
                     break;
@@ -402,22 +440,24 @@ class _CatalogCard extends StatelessWidget {
   }
 
   Future<void> _install(BuildContext context) async {
-    // Presets com URL pronta (iptv-org): instalação direta.
-    if (entry.presetUrl != null) {
+    // Presets oficiais (iptv-org): playlist direta, sem descoberta.
+    if (!entry.community && entry.presetUrl != null) {
       await AddonInstaller.install(context, entry.toAddon());
       return;
     }
 
-    // Presets comunitários (Vikings, KelTec, repo próprio): valida a URL
-    // baixando o repositório — manifest JSON (com vários add-ons para
-    // escolher) ou arquivo M3U direto (add-on único).
+    // Comunitários (Vikings, KelTec, repo próprio): valida a URL baixando o
+    // repositório — addons.xml Kodi (com seletor de add-ons), manifest JSON
+    // ou arquivo M3U direto.
     final provider = context.read<AddonProvider>();
-    var url = '';
+    var url = entry.presetUrl ?? '';
     while (true) {
-      if (!context.mounted) return;
-      final input = await _askUrl(context, initial: url);
-      if (input == null || input.trim().isEmpty) return;
-      url = input.trim();
+      if (url.isEmpty) {
+        if (!context.mounted) return;
+        final input = await _askUrl(context, initial: url);
+        if (input == null || input.trim().isEmpty) return;
+        url = input.trim();
+      }
 
       if (!context.mounted) return;
       final addons = await provider.addRepo(url, name: entry.name);
@@ -429,7 +469,8 @@ class _CatalogCard extends StatelessWidget {
           provider.lastError ?? 'Não foi possível ler o repositório.',
         );
         if (retry != true) return;
-        continue; // pede outra URL
+        url = ''; // pede outra URL
+        continue;
       }
 
       if (!context.mounted) return;
@@ -526,10 +567,11 @@ class _CatalogCard extends StatelessWidget {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
           title: const Text('Conteúdo do repositório'),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ListView(
-              shrinkWrap: true,
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 420),
+            child: SizedBox(
+              width: double.maxFinite,
+              child: ListView(
               children: [
                 for (final a in addons)
                   CheckboxListTile(
@@ -552,6 +594,7 @@ class _CatalogCard extends StatelessWidget {
                     onChanged: (v) => setState(() => selected[a.id] = v ?? false),
                   ),
               ],
+              ),
             ),
           ),
           actions: [

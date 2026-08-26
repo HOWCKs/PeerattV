@@ -97,8 +97,12 @@ void main() {
       expect(names, contains('KelTec'));
       final vikings = AddonService.catalog.firstWhere((e) => e.name == 'Vikings');
       expect(vikings.community, isTrue);
-      // Presets comunitários não fixam URL: pedem ao usuário na instalação.
-      expect(vikings.presetUrl, isNull);
+      // Vikings tem fonte oficial verificada (addons.xml no formato Kodi);
+      // KelTec continua pedindo a URL do usuário (sem endereço fixo).
+      expect(vikings.presetUrl,
+          'https://raw.githubusercontent.com/vikingskoditeam/vikingskoditeam.github.io/master/matrix/addons.xml');
+      final keltec = AddonService.catalog.firstWhere((e) => e.name == 'KelTec');
+      expect(keltec.presetUrl, isNull);
     });
 
     test('presets iptv-org são instaláveis direto (URL pronta)', () {

@@ -1,4 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:peerattv/models/addon.dart';
 import 'package:peerattv/services/m3u_service.dart';
 
 void main() {
@@ -37,6 +43,45 @@ void main() {
         M3uService.normalizeUrl(' https://www.github.com/u/r/blob/master/l.m3u '),
         'https://raw.githubusercontent.com/u/r/master/l.m3u',
       );
+    });
+  });
+
+  group('M3uService.fetchRepo com addons.xml Kodi', () {
+    final fixture = File('test/fixtures/kodi_addons_sample.xml').readAsStringSync();
+
+    test('parseia addons.xml direto e classifica os add-ons', () async {
+      final service = M3uService(
+        client: MockClient((request) async =>
+            http.Response.bytes(utf8.encode(fixture), 200)),
+      );
+      final result = await service.fetchRepo('https://exemplo.com/fonte/matrix/addons.xml');
+
+      expect(result.ok, isTrue);
+      expect(result.addons.length, 3);
+      expect(
+          result.addons.firstWhere((a) => a.id == 'repository.vikings').type,
+          AddonType.repository);
+      expect(result.repo!.name, 'Vikings Repo');
+    });
+
+    test('descobre addons.xml a partir da fonte raiz (GitHub Pages)', () async {
+      final service = M3uService(
+        client: MockClient((request) async {
+          final url = request.url.toString();
+          if (url == 'https://fonte.exemplo.com/addons.xml') {
+            return http.Response('<html>not found</html>', 404);
+          }
+          if (url == 'https://fonte.exemplo.com/matrix/addons.xml') {
+            return http.Response.bytes(utf8.encode(fixture), 200);
+          }
+          return http.Response('<html>not found</html>', 404);
+        }),
+      );
+      final result = await service.fetchRepo('https://fonte.exemplo.com');
+
+      expect(result.ok, isTrue);
+      expect(result.addons.length, 3);
+      expect(result.repo!.url, 'https://fonte.exemplo.com/matrix/addons.xml');
     });
   });
 }

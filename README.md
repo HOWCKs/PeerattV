@@ -44,7 +44,12 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Nova tela inicial com grid de "tiles" navegável por toque **e D-pad/controle remoto** (foco animado estilo Kodi).
   - Badges em tempo real: canais iptv-org carregados, listas M3U ativas e add-ons instalados.
   - Auto-refresh das listas M3U desatualizadas (> 6h) em background e sincronização add-ons ⇄ listas no arranque.
-- ✅ **Motor de Add-ons estilo Kodi (Vikings / KelTec):**
+- ✅ **Motor de Add-ons estilo Kodi (Vikings / KelTec) — com suporte a `addons.xml` NATIVO do Kodi:**
+  - **Fontes no formato Kodi** (igual xbmc/repo-plugins, repo-scripts, repo-resources, repo-scrapers): informe o endereço da fonte (ex.: `https://vikingskoditeam.github.io`) e o app descobre automaticamente o `addons.xml` (`/addons.xml`, `/matrix/`, `/nexus/`, `/leia/`, raw do GitHub, `.gz`).
+  - **Preset Vikings oficial** no catálogo (fonte verificada: `vikingskoditeam.github.io` → `matrix/addons.xml`, 100+ add-ons BR/PT).
+  - **Add-ons de repositório** (`xbmc.addon.repository`, com `<dir minversion>`): ao instalar, a fonte é registrada para navegar/instalar — como o "Instalar via repositório" do Kodi.
+  - **Plugins/scripts Kodi** (Python): listados com ícone, versão, autor, descrição em pt_br, dependências e `<provides>` (vídeo/áudio). Como são Python, rodam no Kodi — no PeerattV ficam como catálogo; o conteúdo reproduzível continua nas listas M3U.
+  - Detalhes tratados: BBCode nos nomes (`[B][COLOR]...`), idiomas `pt_br`→`pt`→`en`, ícones resolvidos no datadir do mirror, gzip.
   - **Repositórios no estilo Kodi:** adicione qualquer repo por URL — aceita **manifest JSON** (formato abaixo) ou um **arquivo M3U direto** (vira add-on de lista única). Links `github.com/blob` são convertidos para `raw.githubusercontent.com` automaticamente; a instalação **valida a URL baixando o repositório** e mostra o conteúdo (add-ons) com instalação por item — sem instalação às cegas.
   - **Catálogo embutido:** presets iptv-org oficiais instaláveis em 1 toque (🇧🇷 Brasil, 🇵🇹 Portugal, Notícias, Esportes, Filmes, Infantil, Música, Documentários, Língua Portuguesa) **+ presets comunitários Vikings ⚔️ e KelTec 🛠️** (URL do repo informada por você na instalação, pois endereços comunitários mudam com frequência).
   - Instalar / Ativar / Desativar / Desinstalar / Detalhes por add-on, tudo persistido localmente.
