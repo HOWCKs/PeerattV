@@ -161,7 +161,7 @@ class KodiAddonAnalyzer {
     String? zipUrl,
   }) {
     final urlPattern =
-        RegExp(r'https?://[^\s"\'<>\\)\]\}]+', caseSensitive: false);
+        RegExp(r"https?://[^\s'<>\\)\]\}]+", caseSensitive: false);
 
     final m3u = <Uri>{};
     final xtream = <Uri>{};
