@@ -6,15 +6,15 @@ void main() {
   group('RecentChannelsProvider', () {
     late RecentChannelsProvider provider;
 
-    setUp(() {
+    setUp(() async {
       SharedPreferences.setMockInitialValues({
         'recent_watched_channels': ['Globo.br', 'SBT.br'],
       });
       provider = RecentChannelsProvider();
+      await provider.ensureLoaded();
     });
 
-    test('loads initial recents from SharedPreferences', () async {
-      await Future.delayed(const Duration(milliseconds: 50));
+    test('loads initial recents from SharedPreferences', () {
       expect(provider.recentIds.contains('Globo.br'), isTrue);
       expect(provider.isRecent('Globo.br'), isTrue);
     });
@@ -32,6 +32,12 @@ void main() {
       await provider.clearRecents();
       expect(provider.recentIds, isEmpty);
       expect(provider.hasRecents, isFalse);
+    });
+
+    test('removeRecent removes target item', () async {
+      await provider.removeRecent('Globo.br');
+      expect(provider.isRecent('Globo.br'), isFalse);
+      expect(provider.recentIds.contains('Globo.br'), isFalse);
     });
   });
 }

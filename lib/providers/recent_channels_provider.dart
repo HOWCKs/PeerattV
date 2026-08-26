@@ -7,13 +7,20 @@ class RecentChannelsProvider extends ChangeNotifier {
 
   final List<String> _recentIds = [];
   bool _isLoaded = false;
+  Future<void>? _loadingFuture;
 
   List<String> get recentIds => List.unmodifiable(_recentIds);
   bool get isLoaded => _isLoaded;
   bool get hasRecents => _recentIds.isNotEmpty;
 
   RecentChannelsProvider() {
-    _loadRecents();
+    _loadingFuture = _loadRecents();
+  }
+
+  Future<void> ensureLoaded() async {
+    if (_loadingFuture != null) {
+      await _loadingFuture;
+    }
   }
 
   Future<void> _loadRecents() async {
@@ -40,6 +47,8 @@ class RecentChannelsProvider extends ChangeNotifier {
   /// Adds a channel to the top of recent list
   Future<void> addRecent(String channelId) async {
     if (channelId.isEmpty) return;
+    await ensureLoaded();
+
     _recentIds.remove(channelId);
     _recentIds.insert(0, channelId);
 
@@ -53,6 +62,7 @@ class RecentChannelsProvider extends ChangeNotifier {
 
   /// Removes a channel from recent list
   Future<void> removeRecent(String channelId) async {
+    await ensureLoaded();
     if (_recentIds.remove(channelId)) {
       notifyListeners();
       await _saveRecents();
@@ -61,6 +71,7 @@ class RecentChannelsProvider extends ChangeNotifier {
 
   /// Clears all recent channels
   Future<void> clearRecents() async {
+    await ensureLoaded();
     _recentIds.clear();
     notifyListeners();
     await _saveRecents();
