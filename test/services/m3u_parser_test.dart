@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:peerattv/models/m3u_channel.dart';
 import 'package:peerattv/services/m3u_parser_service.dart';
 
 void main() {

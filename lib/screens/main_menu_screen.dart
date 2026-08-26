@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/addon.dart';
 import '../providers/addon_provider.dart';
 import '../providers/channel_provider.dart';
 import '../providers/m3u_playlist_provider.dart';
