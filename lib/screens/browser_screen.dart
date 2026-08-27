@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -131,8 +132,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
       );
 
     if (controller.platform is AndroidWebViewController) {
-      (controller.platform as AndroidWebViewController)
-          .setMediaPlaybackRequiresUserGesture(false);
+      final android = controller.platform as AndroidWebViewController;
+      android.setMediaPlaybackRequiresUserGesture(false);
+      // Sites pedem permissões (autoplay, fullscreen etc.) — concede.
+      android.setOnPlatformPermissionRequest((request) => request.grant());
     }
     await controller.setUserAgent(_desktopMode ? _desktopUa : _mobileUa);
 
@@ -223,7 +226,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     Expanded(
                       child: _pageError != null
                           ? _errorView()
-                          : WebViewWidget(controller: controller),
+                          : _webViewWidget(controller),
                     ),
                     _bottomNav(controller),
                   ],
@@ -356,6 +359,21 @@ class _BrowserScreenState extends State<BrowserScreen> {
           ),
       ],
     );
+  }
+
+  /// WebView em Hybrid Composition no Android: o modo padrão (TLHC) fica
+  /// branco/cinza sem conteúdo em vários aparelhos — forçar HC resolve.
+  Widget _webViewWidget(WebViewController controller) {
+    if (defaultTargetPlatform == TargetPlatform.android &&
+        controller.platform is AndroidWebViewController) {
+      return WebViewWidget.fromPlatformCreationParams(
+        params: AndroidWebViewWidgetCreationParams(
+          controller: controller.platform as AndroidWebViewController,
+          displayWithHybridComposition: true,
+        ),
+      );
+    }
+    return WebViewWidget(controller: controller);
   }
 
   // ---------------------------------------------------------------------------
