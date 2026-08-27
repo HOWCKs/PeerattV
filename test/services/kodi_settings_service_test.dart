@@ -153,11 +153,14 @@ void main() {
     });
 
     test('get.php pronto vai para directUrls', () {
+      final fields = parseKodiSettingsXml(
+              '<settings><setting id="url_lista" type="text" label="URL da lista"/></settings>')
+          .fields;
       final values = {
         'url_lista':
             'http://servidor.com/get.php?username=a&password=b&type=m3u_plus',
       };
-      final detection = findXtreamCandidates(values, parseKodiSettingsXml(_settingsV1).fields);
+      final detection = findXtreamCandidates(values, fields);
       expect(detection.directUrls.length, 1);
       expect(detection.candidates, isEmpty);
     });
