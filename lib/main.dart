@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import 'package:provider/single_child_widget.dart';
 import 'providers/addon_provider.dart';
 import 'providers/channel_provider.dart';
 import 'providers/epg_provider.dart';
@@ -65,7 +66,9 @@ class PeerattVApp extends StatelessWidget {
     );
   }
 
-  List<ChangeNotifierProvider> _providers() {
+  /// Sem genérico fixo: usar `SingleChildWidget` preserva o tipo de cada
+  /// provider (Consumer<ChannelProvider> precisa do tipo exato).
+  List<SingleChildWidget> _providers() {
     return [
       ChangeNotifierProvider(create: (_) => ChannelProvider()),
       ChangeNotifierProvider(create: (_) => FavoritesProvider()),
