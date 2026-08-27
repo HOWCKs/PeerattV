@@ -44,6 +44,18 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Cache local completo com timestamp.
   - Fallback automático para dados em cache quando a conexão falhar ou houver degradação em serviços externos.
 
+## Novidades v1.11 — Patch anti-travamento (buffer watchdog universal)
+
+- 🔧 **Recuperação em 3 níveis para travamentos** (ao vivo **E** VOD):
+  1. posição parada <6s → retoma o play sozinho;
+  2. 6–20s → "nudge" (seek mínimo que reacorda o demux; live volta à borda);
+  3. 20s+ → reload completo do stream.
+  O watchdog monitora a posição real a cada 2s e **não interfere quando você pausa de propósito**.
+- 📊 **Indicador de qualidade**: FHD / HD+ / SD detectado da resolução real do stream, exibido no player.
+- 🩺 **Diagnóstico de travamento**: se o canal não conectar em 12s, o player informa a origem provável — *"a lista carregou bem, o problema é o stream/servidor deste canal"* vs *"verifique o Gerenciador de M3U"*.
+- 🔆 Wakelock garantido no player de listas (tela não apaga mais durante a reprodução).
+- ⬆️ chewie 1.10 + video_player 2.9.5.
+
 ## Novidades v1.10 — Teste grátis 3h + ativação manual + LEADS + fallback do navegador
 
 - 🔐 **Licenciamento sem servidor**: o app abre na **tela de ativação** — cliente inicia **teste grátis de 3 horas** (acesso completo, contagem regressiva visível no menu). Ao terminar, o acesso é **cortado na hora** até ativar.

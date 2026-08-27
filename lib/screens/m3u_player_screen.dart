@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../models/m3u_channel.dart';
@@ -84,6 +85,7 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
         ? 0
         : widget.initialIndex.clamp(0, widget.channels.length - 1);
     _applyCachedEpg();
+    WakelockPlus.enable(); // tela acesa durante a reprodução
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _showInfo();
     });
@@ -91,6 +93,7 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
 
   @override
   void dispose() {
+    WakelockPlus.disable();
     _epgProgress.dispose();
     super.dispose();
   }
@@ -386,6 +389,18 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
 
   Widget _connectingOverlay() {
     if (_firstFrame || _error != null) return const SizedBox.shrink();
+
+    // Diagnóstico: depois de 12s, indica a origem provável da lentidão.
+    final playlist = _playlist;
+    final listOk = playlist != null &&
+        playlist.channelCount > 0 &&
+        playlist.lastError == null;
+    final diagnostic = listOk
+        ? 'A lista carregou bem — a lentidão é do stream/servidor deste '
+          'canal (pode estar sobrecarregado ou fora do ar).'
+        : 'Sua lista ainda está carregando ou falhou. Verifique o '
+          'Gerenciador de M3U.';
+
     return Positioned.fill(
       child: Container(
         color: Colors.black87,
@@ -398,10 +413,10 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
               const SizedBox(height: 18),
               const CircularProgressIndicator(strokeWidth: 2),
               const SizedBox(height: 16),
-              Text(
+              const Text(
                 'Conectando ao canal…',
                 style: TextStyle(
-                    color: Colors.white.withOpacity(0.85),
+                    color: Colors.white,
                     fontSize: 14,
                     fontWeight: FontWeight.w600),
               ),
@@ -412,6 +427,39 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                     color: Colors.white.withOpacity(0.4), fontSize: 11.5),
+              ),
+              const SizedBox(height: 18),
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(seconds: 12),
+                builder: (context, value, _) => value >= 1
+                    ? Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 32),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                              color: Colors.amber.withOpacity(0.35)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.info_outline_rounded,
+                                size: 18, color: Colors.amberAccent),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                diagnostic,
+                                style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: Colors.white70,
+                                    height: 1.4),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
             ],
           ),
@@ -844,6 +892,11 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
           final duration = v.duration;
           final live = _channel.isLive;
 
+          final size = v.size;
+          final resolution = (size.width >= 1280 || size.height >= 720)
+              ? (size.width >= 1920 || size.height >= 1080 ? 'FHD' : 'HD+')
+              : (size.width > 0 ? 'SD' : '');
+
           return Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
@@ -904,6 +957,26 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600),
                                 ),
+                                if (resolution.isNotEmpty) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: Colors.deepPurpleAccent
+                                          .withOpacity(0.25),
+                                      borderRadius:
+                                          BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      resolution,
+                                      style: const TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                ],
                               ],
                             )
                           : Column(

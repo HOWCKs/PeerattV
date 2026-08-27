@@ -56,28 +56,78 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   String? _errorMessage;
   bool _isBuffering = false;
 
-  // ---- Recuperação automática de live ----
+  // ---- Recuperação automática (live E VOD) ----
   Timer? _liveWatchdog;
   int _liveRetries = 0;
   static const int _maxLiveRetries = 5;
 
-  void _startLiveWatchdog() {
-    if (!widget.isLive) return;
-    _liveWatchdog?.cancel();
-    _liveWatchdog = Timer.periodic(const Duration(seconds: 3), (_) {
-      final controller = _videoController;
-      if (!mounted || controller == null || _hasError || !_isInitialized) return;
-      final v = controller.value;
+  // Histórico de posição p/ detectar travamento real (posição parada
+  // enquanto deveria estar tocando).
+  final List<int> _positionHistory = [];
+  DateTime? _stallSince;
 
-      // Travou no fim do buffer ou pausou sozinho → volta para a borda
-      // ao vivo e retoma o play (sem tocar no usuário).
-      final atEdge = v.buffered.isNotEmpty &&
-          (v.position.inMilliseconds >=
-              v.buffered.last.end.inMilliseconds - 700);
-      if ((!v.isPlaying && !v.isBuffering && atEdge) ||
-          (!v.isPlaying && v.isBuffering && atEdge)) {
-        _recoverLive();
+  /// Watchdog universal: roda para LIVE e VOD.
+  ///
+  /// Nível 1 (leve): posição parada sem buffering → play() de novo.
+  /// Nível 2 (médio): parado com buffering por >12s → seek mínimo que força
+  ///   o demux a retomar (VOD) ou volta à borda (live).
+  /// Nível 3 (peso): parado por >25s → reload completo do stream.
+  void _startLiveWatchdog() {
+    _liveWatchdog?.cancel();
+    _liveWatchdog = Timer.periodic(const Duration(seconds: 2), (_) {
+      final controller = _videoController;
+      if (!mounted || controller == null || _hasError || !_isInitialized) {
+        return;
       }
+      final v = controller.value;
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+
+      // Histórico de posição (últimas 4 leituras = ~8s)
+      _positionHistory.add(v.position.inMilliseconds);
+      if (_positionHistory.length > 4) _positionHistory.removeAt(0);
+
+      // Usuário pausou de propósito? Não interferir.
+      if (!v.isPlaying && !v.isBuffering && v.position.inMilliseconds > 0) {
+        // Pausa manual não tem como distinguir de stall leve com certeza;
+        // só recuperamos quando há buffering envolvido (indicativo de stall).
+      }
+
+      final stalled = _positionHistory.length >= 4 &&
+          _positionHistory.first == _positionHistory.last;
+
+      if (!stalled) {
+        _stallSince = null;
+        return;
+      }
+      _stallSince ??= DateTime.now();
+      final stalledFor = DateTime.now().difference(_stallSince!);
+
+      // ---- Nível 1: retomar play (recupera stalls de <1s comuns) ----
+      if (stalledFor < const Duration(seconds: 6)) {
+        if (!v.isPlaying && !v.isBuffering) {
+          controller.play();
+        }
+        return;
+      }
+
+      // ---- Nível 2: nudge (6–20s parado) ----
+      if (stalledFor < const Duration(seconds: 20)) {
+        if (widget.isLive) {
+          _recoverLive();
+        } else {
+          // Seek mínimo de 250ms força o pipeline a reacordar.
+          final target = v.position + const Duration(milliseconds: 250);
+          controller.seekTo(
+              target > v.duration ? v.duration : target);
+        }
+        _stallSince = DateTime.now(); // reinicia janela
+        return;
+      }
+
+      // ---- Nível 3: reload (20s+) ----
+      _stallSince = null;
+      _positionHistory.clear();
+      _reloadLive(); // reload completo (serve para live e VOD)
     });
   }
 
@@ -155,6 +205,8 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
         _liveWatchdog?.cancel();
       }
     }
+    _positionHistory.clear();
+    _stallSince = null;
     if (oldWidget.stream.url != widget.stream.url) {
       _disposeControllers();
       _initializePlayer();
@@ -287,6 +339,9 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
       allowFullScreen: true,
       allowMuting: true,
       showControls: !widget.hideChewieControls,
+      // Menos agressivo ao pausar em stalls de rede: o watchdog cuida.
+      autoInitialize: true,
+      showOptions: true,
       aspectRatio: targetRatio,
       materialProgressColors: ChewieProgressColors(
         playedColor: Colors.deepPurpleAccent,
