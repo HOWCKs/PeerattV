@@ -18,7 +18,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// ⚠️ TROQUE pelo WhatsApp do operador (com DDI, só números).
@@ -281,42 +280,42 @@ class LicenseService {
 
   Future<void> _touchLead(String deviceId) async {
     final prefs = await SharedPreferences.getInstance();
-    final leads = await leads();
+    final leadList = await leads();
     final now = DateTime.now();
-    final idx = leads.indexWhere((l) => l.deviceId == deviceId);
+    final idx = leadList.indexWhere((l) => l.deviceId == deviceId);
     if (idx >= 0) {
-      leads[idx] = LeadEntry(
+      leadList[idx] = LeadEntry(
         deviceId: deviceId,
-        firstSeen: leads[idx].firstSeen,
+        firstSeen: leadList[idx].firstSeen,
         lastSeen: now,
-        trialStartedAt: leads[idx].trialStartedAt,
+        trialStartedAt: leadList[idx].trialStartedAt,
       );
     } else {
-      leads.insert(
+      leadList.insert(
           0,
           LeadEntry(
               deviceId: deviceId,
               firstSeen: now,
               lastSeen: now));
-      if (leads.length > 500) leads.removeLast();
+      if (leadList.length > 500) leadList.removeLast();
     }
     await prefs.setString(_leadsKey,
-        jsonEncode(leads.map((l) => l.toJson()).toList()));
+        jsonEncode(leadList.map((l) => l.toJson()).toList()));
   }
 
   Future<void> _markLeadTrial(String deviceId, DateTime at) async {
     final prefs = await SharedPreferences.getInstance();
-    final leads = await leads();
-    final idx = leads.indexWhere((l) => l.deviceId == deviceId);
+    final leadList = await leads();
+    final idx = leadList.indexWhere((l) => l.deviceId == deviceId);
     if (idx >= 0) {
-      leads[idx] = LeadEntry(
+      leadList[idx] = LeadEntry(
         deviceId: deviceId,
-        firstSeen: leads[idx].firstSeen,
+        firstSeen: leadList[idx].firstSeen,
         lastSeen: at,
         trialStartedAt: at,
       );
       await prefs.setString(_leadsKey,
-          jsonEncode(leads.map((l) => l.toJson()).toList()));
+          jsonEncode(leadList.map((l) => l.toJson()).toList()));
     }
   }
 
