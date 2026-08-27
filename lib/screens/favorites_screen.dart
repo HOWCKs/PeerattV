@@ -60,7 +60,7 @@ class FavoritesScreen extends StatelessWidget {
               actionLabel: 'Explorar TV ao Vivo',
               onAction: () => Navigator.pushReplacement(
                 context,
-                MaterialPageRoute(builder: (_) => const HomeScreen())),
+                MaterialPageRoute(builder: (_) => const HomeScreen()),
               ),
             );
           }
