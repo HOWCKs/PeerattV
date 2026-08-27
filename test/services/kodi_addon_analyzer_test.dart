@@ -127,14 +127,15 @@ void main() {
           KodiRepoService.parseAddonsXml(fixture, xmlUrl: 'https://exemplo.com/fonte/matrix/addons.xml');
       final plugin =
           parsed.addons.firstWhere((a) => a.id == 'plugin.video.demo');
-      // Sem datadir auto-referente: base 1 = primeiro datadir (repo pai),
-      // base 2 = diretório do próprio addons.xml.
-      expect(plugin.repoDataDir, 'https://exemplo.com/repo/matrix/');
-      expect(plugin.zipBases.first, 'https://exemplo.com/repo/matrix/');
-      expect(plugin.zipBases, contains('https://exemplo.com/fonte/matrix/'));
+      // Sem datadir auto-referente: base 1 = diretório do próprio
+      // addons.xml (correto para Vikings), base 2 = datadir do repository.*
+      // (repo pai), tentadas na ordem no download.
+      expect(plugin.repoDataDir, 'https://exemplo.com/fonte/matrix/');
+      expect(plugin.zipBases.first, 'https://exemplo.com/fonte/matrix/');
+      expect(plugin.zipBases, contains('https://exemplo.com/repo/matrix/'));
       expect(
         KodiRepoService.zipUrlFor(plugin),
-        'https://exemplo.com/repo/matrix/plugin.video.demo/plugin.video.demo-4.0.0+nexus.1.zip',
+        'https://exemplo.com/fonte/matrix/plugin.video.demo/plugin.video.demo-4.0.0+nexus.1.zip',
       );
     });
 
