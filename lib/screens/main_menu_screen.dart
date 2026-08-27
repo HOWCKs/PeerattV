@@ -8,6 +8,7 @@ import '../providers/addon_provider.dart';
 import '../providers/channel_provider.dart';
 import '../providers/m3u_playlist_provider.dart';
 import 'addons_screen.dart';
+import 'browser_screen.dart';
 import 'favorites_screen.dart';
 import 'home_screen.dart';
 import 'm3u_channel_browser_screen.dart';
@@ -258,6 +259,13 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
         subtitle: 'Seus canais salvos',
         gradient: const [Color(0xFFD81B60), Color(0xFF880E4F)],
         onTap: () => _push(context, const FavoritesScreen()),
+      ),
+      MenuTile(
+        icon: Icons.public_rounded,
+        title: 'Navegador',
+        subtitle: 'Sites, streaming e pesquisas',
+        gradient: const [Color(0xFF0288D1), Color(0xFF01579B)],
+        onTap: () => _push(context, const BrowserScreen()),
       ),
       MenuTile(
         icon: Icons.grid_view_rounded,

@@ -44,6 +44,16 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Cache local completo com timestamp.
   - Fallback automático para dados em cache quando a conexão falhar ou houver degradação em serviços externos.
 
+## Novidades v1.6 — Ícone novo + Navegador integrado
+
+- 🎨 **Novo ícone do app**: monograma R+V em cetim azul-petróleo com filete dourado, rosa dos ventos e gotas d'água sobre azulejo branco (adaptive icon Android em todas as densidades).
+- 🌐 **Navegador integrado** (tile no menu):
+  - Barra de endereço/busca com **Google, Bing, DuckDuckGo e Startpage**;
+  - **Modo privado**: não grava histórico/favoritos e **apaga os cookies ao fechar** — logins (Netflix, Globoplay etc.) não permanecem no aparelho;
+  - **Modo desktop** (User-Agent de desktop) para sites que exigem player completo;
+  - **Histórico** (exclusão individual e total), **favoritos** com gerenciamento, atalhos de serviços de streaming (Netflix, Globoplay, YouTube/CazéTV, Prime, Disney+, Max) e atalhos de sites recentes;
+  - Vídeos reproduzem na própria página (gire o aparelho para tela cheia). Conteúdo 100% do usuário — o app não redistribui nada.
+
 ## Novidades v1.1 — Menu Principal, Add-ons (estilo Kodi) e Gerenciador de M3U
 
 - ✅ **MainMenuScreen (estilo Kodi / Android TV):**
