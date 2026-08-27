@@ -9,6 +9,8 @@ import '../models/stream.dart';
 import '../providers/m3u_playlist_provider.dart';
 import '../services/xmltv_epg_service.dart';
 import '../utils/haptics.dart';
+import 'package:video_player/video_player.dart';
+
 import 'video_player_widget.dart';
 
 /// Player de canais vindos de listas M3U.
