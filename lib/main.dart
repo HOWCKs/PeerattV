@@ -9,7 +9,9 @@ import 'providers/favorites_provider.dart';
 import 'providers/m3u_playlist_provider.dart';
 import 'providers/recent_channels_provider.dart';
 import 'providers/settings_provider.dart';
+import 'screens/activation_screen.dart';
 import 'screens/main_menu_screen.dart';
+import 'widgets/license_gate.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,6 +26,7 @@ class PeerattVApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => SettingsProvider()..load()),
+        ChangeNotifierProvider(create: (_) => LicenseProvider()..load()),
         ..._providers(),
       ],
       child: Consumer<SettingsProvider>(
@@ -58,7 +61,7 @@ class PeerattVApp extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12)),
                 ),
               ),
-              home: const MainMenuScreen(),
+              home: const LicenseGate(child: MainMenuScreen()),
             ),
           );
         },

@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../providers/browser_provider.dart';
+import '../widgets/app_snackbars.dart';
 
 /// Navegador integrado do PeerattV.
 ///
@@ -38,6 +42,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
   String _currentUrl = '';
   String _currentTitle = '';
   String? _pageError;
+  bool _stalled = false;
+  Timer? _stallTimer;
   final TextEditingController _urlController = TextEditingController();
 
   static const _startUrl = 'https://www.google.com';
@@ -63,6 +69,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
   @override
   void dispose() {
+    _stallTimer?.cancel();
     if (_private) {
       WebViewCookieManager().clearCookies();
     }
@@ -85,9 +92,18 @@ class _BrowserScreenState extends State<BrowserScreen> {
           },
           onPageStarted: (u) {
             if (!mounted) return;
+            _stallTimer?.cancel();
+            _stallTimer = Timer(const Duration(seconds: 15), () {
+              // Alguns aparelhos não renderizam o WebView (tela branca).
+              // Oferecemos abrir fora do app em vez de tela morta.
+              if (mounted && _loading && !_private) {
+                setState(() => _stalled = true);
+              }
+            });
             setState(() {
               _loading = true;
               _pageError = null;
+              _stalled = false;
               _currentUrl = u;
               _urlController.text = u;
             });
@@ -109,8 +125,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
               fwd = await _controller!.canGoForward();
             } catch (_) {}
             if (!mounted) return;
+            _stallTimer?.cancel();
             setState(() {
               _loading = false;
+              _stalled = false;
               _currentTitle = title.isEmpty ? u : title;
               _canGoBack = back;
               _canGoForward = fwd;
@@ -226,7 +244,21 @@ class _BrowserScreenState extends State<BrowserScreen> {
                     Expanded(
                       child: _pageError != null
                           ? _errorView()
-                          : _webViewWidget(controller),
+                          : _stalled
+                              ? _stalledView()
+                              : Stack(
+                                  children: [
+                                    WebViewWidget(controller: controller),
+                                    if (_loading)
+                                      const Positioned(
+                                        top: 0,
+                                        left: 0,
+                                        right: 0,
+                                        child: LinearProgressIndicator(
+                                            minHeight: 2),
+                                      ),
+                                  ],
+                                ),
                     ),
                     _bottomNav(controller),
                   ],
@@ -312,6 +344,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 case 'history':
                   _openHistorySheet(context);
                   break;
+                case 'external':
+                  _openExternal();
+                  break;
                 case 'home':
                   _goHome();
                   break;
@@ -345,6 +380,14 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   Icon(Icons.history_rounded, size: 18),
                   SizedBox(width: 8),
                   Text('Histórico e favoritos'),
+                ]),
+              ),
+              const PopupMenuItem(
+                value: 'external',
+                child: Row(children: [
+                  Icon(Icons.open_in_new_rounded, size: 18),
+                  SizedBox(width: 8),
+                  Text('Abrir fora do app'),
                 ]),
               ),
               const PopupMenuItem(
@@ -545,6 +588,67 @@ class _BrowserScreenState extends State<BrowserScreen> {
       avatar: Icon(icon, size: 16, color: Colors.lightBlueAccent),
       label: Text(label, style: const TextStyle(fontSize: 12)),
       onPressed: () => _navigate(url),
+    );
+  }
+
+  Future<void> _openExternal() async {
+    final uri = Uri.parse(_currentUrl);
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      AppSnack.error(context, 'Nenhum navegador externo disponível.');
+    }
+  }
+
+  /// Fallback quando o WebView não renderiza (tela branca em alguns
+  /// aparelhos): oferece abrir no navegador do aparelho.
+  Widget _stalledView() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.warning_amber_rounded,
+                size: 48, color: Colors.amberAccent),
+            const SizedBox(height: 14),
+            const Text(
+              'Este site não carregou no navegador interno',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Seu aparelho pode ter o WebView desatualizado. '
+              'Abra fora do app para assistir normalmente.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white54, fontSize: 12.5),
+            ),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.tealAccent,
+                foregroundColor: Colors.black,
+              ),
+              onPressed: _openExternal,
+              icon: const Icon(Icons.open_in_new_rounded),
+              label: const Text('ABRIR NO NAVEGADOR DO APARELHO'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
+              onPressed: () {
+                setState(() => _stalled = false);
+                _controller?.reload();
+              },
+              icon: const Icon(Icons.refresh),
+              label: const Text('Tentar novamente aqui'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

@@ -44,6 +44,14 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Cache local completo com timestamp.
   - Fallback automático para dados em cache quando a conexão falhar ou houver degradação em serviços externos.
 
+## Novidades v1.10 — Teste grátis 3h + ativação manual + LEADS + fallback do navegador
+
+- 🔐 **Licenciamento sem servidor**: o app abre na **tela de ativação** — cliente inicia **teste grátis de 3 horas** (acesso completo, contagem regressiva visível no menu). Ao terminar, o acesso é **cortado na hora** até ativar.
+- 🧾 **Ativação manual por código**: o operador abre o painel admin oculto (7 toques no título "PEERATTV" + PIN), cola o **ID do aparelho** do cliente, escolhe o plano (1/3/7/30/90/180/365 dias) e gera um **código HMAC** impossível de adivinhar — validação 100% offline.
+- 📇 **Gestão de LEADS**: cada aparelho registra ID + data + se iniciou teste; o painel lista e copia tudo. O botão de WhatsApp na tela de ativação já envia o ID do cliente pré-preenchido.
+- 🌐 **Navegador com fallback definitivo**: se a página não renderizar em 15s (tela branca de alguns aparelhos), o app oferece **"Abrir no navegador do aparelho"** + tentar novamente — e o menu ⋮ ganhou "Abrir fora do app".
+- 🔧 Constantes do operador em `lib/services/license_service.dart`: `kSupportWhatsApp` (seu número) e `kAdminPin`.
+
 ## Novidades v1.9 — Pacote C: conforto e acessibilidade
 
 - ⚫ **Tema OLED (preto puro)** em ⚙ Configurações — economiza bateria em telas AMOLED (fundo, barras e cards em preto real).

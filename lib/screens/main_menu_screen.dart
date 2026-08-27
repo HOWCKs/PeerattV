@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../models/addon.dart';
 import '../providers/addon_provider.dart';
 import '../providers/channel_provider.dart';
+import '../providers/license_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/m3u_playlist_provider.dart';
 import '../utils/haptics.dart';
@@ -196,6 +197,43 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
             },
           ),
           const SettingsButton(),
+          Consumer<LicenseProvider>(
+            builder: (context, lic, _) {
+              if (!lic.isTrialActive) return const SizedBox.shrink();
+              final r = lic.trialRemaining;
+              final h = r.inHours.toString().padLeft(2, '0');
+              final m = r.inMinutes.remainder(60).toString().padLeft(2, '0');
+              final s = r.inSeconds.remainder(60).toString().padLeft(2, '0');
+              return Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.tealAccent.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                        color: Colors.tealAccent.withOpacity(0.4)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.hourglass_top_rounded,
+                          size: 13, color: Colors.tealAccent),
+                      const SizedBox(width: 5),
+                      Text(
+                        '$h:$m:$s',
+                        style: const TextStyle(
+                            fontSize: 11.5,
+                            color: Colors.tealAccent,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'monospace'),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
         ],
       ),
     );
