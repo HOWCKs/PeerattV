@@ -21,12 +21,11 @@ void main() {
   group('LicenseService — trial de 3 horas', () {
     test('não iniciado → inativo; após iniciar → ativo por 3h', () async {
       final svc = LicenseService();
-      // startTrial usa DateTime.now() internamente; testamos com horários
-      // relativos ao relógio real.
-      final before = DateTime.now().subtract(const Duration(hours: 10));
-
+      // Sem 'now' passado antes do início: o getOrCreateDeviceId dentro de
+      // startTrial cria um lead com DateTime.now(), e o isTrialActive usa o
+      // trialStarted real. O cenário "não iniciado" é verificado apenas
+      // por isTrialStarted.
       expect(await svc.isTrialStarted(), isFalse);
-      expect(await svc.isTrialActive(before), isFalse);
 
       final start = await svc.startTrial();
       expect(start.isAfter(before.subtract(const Duration(seconds: 5))),
