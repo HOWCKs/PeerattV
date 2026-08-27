@@ -178,6 +178,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       : VideoPlayerWidget(
                           stream: _selectedStream!,
                           aspectRatioMode: _aspectRatioMode,
+                          isLive: true,
                           onError: _handlePlayerError,
                         )
                   : const Center(
