@@ -78,9 +78,12 @@ void main() {
     });
 
     test('sinopse (desc) extraída e entidades decodificadas', () async {
-      final result = await XmltvEpgService.parseXmltvString(_xmltv, now: now);
+      // 13:15 UTC = 10:15 -0300 → dentro do Jornal da Manhã (tem desc)
+      final result = await XmltvEpgService.parseXmltvString(
+          _xmltv, now: DateTime.utc(2026, 8, 26, 13, 15));
       final globo = result.byChannel['globo.br']!;
-      expect(globo.now!.description ?? '', contains('Notícias'));
+      expect(globo.now!.title, 'Jornal da Manhã');
+      expect(globo.now!.description, contains('Notícias'));
       final comEntidade = await XmltvEpgService.parseXmltvString(
           '<tv><programme start="20260826100000 -0300" stop="20260826110000 -0300" channel="c">'
           '<title>A &amp; B</title><desc>Resumo &quot;especial&quot;</desc></programme></tv>',
