@@ -61,6 +61,10 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
   final ValueNotifier<_EpgProgress> _epgProgress =
       ValueNotifier(const _EpgProgress('baixando', null));
 
+  // Pacote B: etapas de conexão + seek por double-tap
+  bool _firstFrame = false;
+  VideoPlayerController? _videoController;
+
   M3uPlaylistProvider get _m3u => context.read<M3uPlaylistProvider>();
 
   @override
@@ -146,6 +150,8 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
       _index = newIndex;
       _error = null;
       _showControls = true;
+      _firstFrame = false;
+      _videoController = null;
     });
     _applyCachedEpg();
     _infoDismissedByUser = false;
@@ -279,16 +285,155 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
                       onError: (message) {
                         if (mounted) setState(() => _error = message);
                       },
+                      onFirstFrame: () {
+                        if (mounted) setState(() => _firstFrame = true);
+                      },
+                      onControllerReady: (c) => _videoController = c,
                     )
                   : _errorView(),
             ),
+            // Double-tap: seek ∓10s com ripple na lateral
+            _doubleTapZones(),
             _topBar(),
             if (_showControls) _bottomBar(),
             _infoBanner(),
             _sideScrim(),
             _sidePanel(),
+            _connectingOverlay(),
           ],
         ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Double-tap seek (∓10s) com ripple
+  // ---------------------------------------------------------------------------
+
+  void _seekBy(int seconds) {
+    final controller = _videoController;
+    if (controller == null) return;
+    final current = controller.value.position;
+    final target = current + Duration(seconds: seconds);
+    final duration = controller.value.duration;
+    final clamped = target.isNegative
+        ? Duration.zero
+        : (target > duration ? duration : target);
+    controller.seekTo(clamped);
+    Haptics.selection();
+  }
+
+  Widget _doubleTapZones() {
+    return Positioned.fill(
+      child: Row(
+        children: [
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onDoubleTap: () => _seekBy(-10),
+              onVerticalDragStart: (d) {
+                if (d.localPosition.dx < 40 && !_sideOpen) _openSide();
+              },
+              child: const SizedBox.expand(),
+            ),
+          ),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onDoubleTap: () => _seekBy(10),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Overlay de etapas de conexão (antes do primeiro frame)
+  // ---------------------------------------------------------------------------
+
+  Widget _connectingOverlay() {
+    if (_firstFrame || _error != null) return const SizedBox.shrink();
+    return Positioned.fill(
+      child: Container(
+        color: Colors.black87,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.tv_rounded,
+                  size: 56, color: Colors.deepPurpleAccent.withOpacity(0.7)),
+              const SizedBox(height: 18),
+              const CircularProgressIndicator(strokeWidth: 2),
+              const SizedBox(height: 16),
+              Text(
+                'Conectando ao canal…',
+                style: TextStyle(
+                    color: Colors.white.withOpacity(0.85),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Autenticando e preparando o stream.\n'
+                'Alguns servidores levam alguns segundos.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: Colors.white.withOpacity(0.4), fontSize: 11.5),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Sinopse do programa (EPG clicável)
+  // ---------------------------------------------------------------------------
+
+  void _showSynopsis() {
+    final epg = _currentEpg;
+    final program = epg?.now;
+    if (program == null) return;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(program.title),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _channel.name,
+                style: const TextStyle(
+                    fontSize: 12.5,
+                    color: Colors.tealAccent,
+                    fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                program.description ??
+                    'Sem sinopse para este programa no guia da lista.',
+                style: const TextStyle(fontSize: 13, height: 1.5),
+              ),
+              const SizedBox(height: 12),
+              if (epg!.next != null)
+                Text(
+                  'A seguir: ${epg.next!.title}',
+                  style: const TextStyle(
+                      fontSize: 12, color: Colors.white54),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Fechar'),
+          ),
+        ],
       ),
     );
   }
@@ -395,7 +540,10 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
                     ],
                   ],
                 ),
-                child: Container(
+                child: GestureDetector(
+                  onTap: _currentEpg?.now != null ? _showSynopsis : null,
+                  child: Container(
+                  width: double.infinity,
                   padding: const EdgeInsets.fromLTRB(12, 8, 6, 10),
                   decoration: BoxDecoration(
                     color: Colors.black.withOpacity(0.72),
@@ -450,12 +598,24 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
                       ),
                       if (epg?.now != null) ...[
                         const SizedBox(height: 6),
-                        Text(
-                          'Agora: ${epg!.now!.title}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style:
-                              const TextStyle(color: Colors.white, fontSize: 12.5),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Agora: ${epg!.now!.title}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 12.5),
+                              ),
+                            ),
+                            if (epg.now!.description != null)
+                              const Padding(
+                                padding: EdgeInsets.only(left: 6),
+                                child: Icon(Icons.info_outline_rounded,
+                                    size: 13, color: Colors.white38),
+                              ),
+                          ],
                         ),
                         const SizedBox(height: 4),
                         Row(
@@ -500,7 +660,8 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
                     ],
                   ),
                 ),
-              )
+              ),
+            )
             : const SizedBox.shrink(),
       ),
     );

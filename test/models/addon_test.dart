@@ -122,3 +122,17 @@ void main() {
     });
   });
 }
+
+void _m3uPlaylistExtra() {}
+
+group('M3uPlaylist — favoritos e data de adição', () {
+    test('addedAt default e persistência', () {
+      final p = M3uPlaylist(id: 'x', name: 'X', url: 'https://a.m3u');
+      expect(p.addedAt, isNotNull);
+      final restored = M3uPlaylist.fromJson(p.toJson());
+      expect(restored.favorite, isFalse);
+      final withFav = p.copyWith(favorite: true);
+      expect(withFav.favorite, isTrue);
+      expect(M3uPlaylist.fromJson(withFav.toJson()).favorite, isTrue);
+    });
+  });

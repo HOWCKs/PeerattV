@@ -18,11 +18,13 @@ import 'package:http/http.dart' as http;
 
 class EpgProgramInfo {
   final String title;
+  final String? description;
   final DateTime? start;
   final DateTime? end;
 
   const EpgProgramInfo({
     required this.title,
+    this.description,
     this.start,
     this.end,
   });
@@ -46,6 +48,7 @@ class EpgProgramInfo {
 
   Map<String, dynamic> toJson() => {
         'title': title,
+        'description': description,
         'start': start?.toIso8601String(),
         'end': end?.toIso8601String(),
       };
@@ -54,6 +57,7 @@ class EpgProgramInfo {
     if (json == null) return null;
     return EpgProgramInfo(
       title: json['title'] as String? ?? '',
+      description: json['description'] as String?,
       start: DateTime.tryParse(json['start'] as String? ?? ''),
       end: DateTime.tryParse(json['end'] as String? ?? ''),
     );
@@ -212,6 +216,7 @@ XmltvEpgResult _parseIsolate(_ParseInput input) {
   final attrStart = RegExp(r'start="([^"]*)"');
   final attrStop = RegExp(r'stop="([^"]*)"');
   final titlePattern = RegExp(r'<title[^>]*>([^<]*)</title>');
+  final descPattern = RegExp(r'<desc[^>]*>([^<]*)</desc>');
 
   final agg = <String, _EpgAgg>{};
   final nameToId = <String, String>{};
@@ -243,14 +248,23 @@ XmltvEpgResult _parseIsolate(_ParseInput input) {
     if (start == null) continue;
     if (start.isAfter(windowEnd)) continue; // longe demais
 
-    final titleMatch = titlePattern.firstMatch(body);
-    final title = (titleMatch?.group(1) ?? '')
+    String cleanEntities(String raw) => raw
         .replaceAll('&amp;', '&')
         .replaceAll('&lt;', '<')
         .replaceAll('&gt;', '>')
         .replaceAll('&quot;', '"')
+        .replaceAll('&apos;', "'")
         .trim();
-    final info = EpgProgramInfo(title: title.isEmpty ? 'Programa' : title, start: start, end: stop);
+    final titleMatch = titlePattern.firstMatch(body);
+    final title = cleanEntities(titleMatch?.group(1) ?? '');
+    final descMatch = descPattern.firstMatch(body);
+    final description = descMatch != null ? cleanEntities(descMatch.group(1) ?? '') : null;
+    final info = EpgProgramInfo(
+      title: title.isEmpty ? 'Programa' : title,
+      description: (description == null || description.isEmpty) ? null : description,
+      start: start,
+      end: stop,
+    );
 
     final a = agg.putIfAbsent(channel, _EpgAgg.new);
     final isNow = start.isBefore(now) && (stop == null || stop.isAfter(now));

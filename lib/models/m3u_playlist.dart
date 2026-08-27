@@ -12,6 +12,10 @@ class M3uPlaylist {
   final int channelCount;
   final DateTime? lastUpdated;
   final String? lastError;
+  /// Quando a lista foi adicionada ao app (exibida no gerenciador).
+  final DateTime? addedAt;
+  /// Lista favorita — aparece no topo com ⭐.
+  final bool favorite;
 
   M3uPlaylist({
     required this.id,
@@ -23,7 +27,9 @@ class M3uPlaylist {
     this.channelCount = 0,
     this.lastUpdated,
     this.lastError,
-  });
+    DateTime? addedAt,
+    this.favorite = false,
+  }) : addedAt = addedAt ?? DateTime.now();
 
   bool get isFromAddon => source.startsWith('addon:');
 
@@ -38,6 +44,7 @@ class M3uPlaylist {
     DateTime? lastUpdated,
     String? lastError,
     bool clearError = false,
+    bool? favorite,
   }) {
     return M3uPlaylist(
       id: id,
@@ -49,6 +56,8 @@ class M3uPlaylist {
       channelCount: channelCount ?? this.channelCount,
       lastUpdated: lastUpdated ?? this.lastUpdated,
       lastError: clearError ? null : (lastError ?? this.lastError),
+      addedAt: addedAt,
+      favorite: favorite ?? this.favorite,
     );
   }
 
@@ -62,6 +71,8 @@ class M3uPlaylist {
         'channel_count': channelCount,
         'last_updated': lastUpdated?.toIso8601String(),
         'last_error': lastError,
+        'added_at': addedAt?.toIso8601String(),
+        'favorite': favorite,
       };
 
   factory M3uPlaylist.fromJson(Map<String, dynamic> json) {
@@ -75,6 +86,8 @@ class M3uPlaylist {
       channelCount: json['channel_count'] as int? ?? 0,
       lastUpdated: DateTime.tryParse(json['last_updated'] as String? ?? ''),
       lastError: json['last_error'] as String?,
+      addedAt: DateTime.tryParse(json['added_at'] as String? ?? '') ?? DateTime.now(),
+      favorite: json['favorite'] as bool? ?? false,
     );
   }
 }

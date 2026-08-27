@@ -22,12 +22,18 @@ class VideoPlayerWidget extends StatefulWidget {
   final ChannelStream stream;
   final Function(String)? onError;
   final PlayerAspectRatioMode aspectRatioMode;
+  /// Disparado quando o primeiro frame é renderizado (stream "no ar").
+  final VoidCallback? onFirstFrame;
+  /// Entrega o controller para a tela pai (seek, posição etc.).
+  final ValueChanged<VideoPlayerController>? onControllerReady;
 
   const VideoPlayerWidget({
     super.key,
     required this.stream,
     this.onError,
     this.aspectRatioMode = PlayerAspectRatioMode.fit16x9,
+    this.onFirstFrame,
+    this.onControllerReady,
   });
 
   @override
@@ -114,6 +120,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
           VideoPlayerController.networkUrl(uri, httpHeaders: headers);
 
       _videoController = controller;
+      widget.onControllerReady?.call(controller);
 
       _videoController!.addListener(() {
         final value = _videoController!.value;
@@ -149,6 +156,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
         _isInitialized = true;
         _isBuffering = false;
       });
+      widget.onFirstFrame?.call();
     } catch (e) {
       if (!mounted) return;
       final msg = e.toString();

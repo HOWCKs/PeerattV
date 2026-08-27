@@ -77,6 +77,19 @@ void main() {
       expect(sbt!.now!.title, 'Programação do dia');
     });
 
+    test('sinopse (desc) extraída e entidades decodificadas', () async {
+      final result = await XmltvEpgService.parseXmltvString(_xmltv, now: now);
+      final globo = result.byChannel['globo.br']!;
+      expect(globo.now!.description ?? '', contains('Notícias'));
+      final comEntidade = await XmltvEpgService.parseXmltvString(
+          '<tv><programme start="20260826100000 -0300" stop="20260826110000 -0300" channel="c">'
+          '<title>A &amp; B</title><desc>Resumo &quot;especial&quot;</desc></programme></tv>',
+          now: now);
+      final prog = comEntidade.byChannel['c']!.now!;
+      expect(prog.title, 'A & B');
+      expect(prog.description, 'Resumo "especial"');
+    });
+
     test('mapa display-name→id permite casar canal por nome', () async {
       final result = await XmltvEpgService.parseXmltvString(_xmltv, now: now);
 

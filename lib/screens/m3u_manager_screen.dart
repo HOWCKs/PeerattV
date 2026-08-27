@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/m3u_playlist.dart';
+import '../utils/haptics.dart';
 import '../widgets/app_snackbars.dart';
 import '../widgets/empty_state.dart';
 import 'addons_screen.dart';
@@ -265,95 +266,165 @@ class _PlaylistCard extends StatelessWidget {
     final refreshing = provider.isRefreshing(playlist.id);
 
     return Card(
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: onOpen,
+        onTap: () {
+          Haptics.light();
+          onOpen();
+        },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // ===== Cabeçalho: identidade + ações =====
               Row(
                 children: [
-                  Icon(
-                    playlist.isFromAddon ? Icons.extension_rounded : Icons.link_rounded,
-                    size: 20,
-                    color: playlist.enabled ? Colors.tealAccent : Colors.white24,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      playlist.name,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: playlist.enabled ? Colors.white : Colors.white38,
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.tealAccent.withOpacity(0.25),
+                          Colors.teal.withOpacity(0.15),
+                        ],
                       ),
-                      overflow: TextOverflow.ellipsis,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                          color: Colors.tealAccent.withOpacity(0.3)),
+                    ),
+                    child: Icon(
+                      playlist.isFromAddon
+                          ? Icons.extension_rounded
+                          : Icons.link_rounded,
+                      size: 20,
+                      color: playlist.enabled ? Colors.tealAccent : Colors.white24,
                     ),
                   ),
-                  if (refreshing)
-                    const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  else
-                    IconButton(
-                      tooltip: 'Atualizar lista',
-                      icon: const Icon(Icons.refresh, size: 20, color: Colors.white70),
-                      onPressed: () async {
-                        final p = context.read<M3uPlaylistProvider>();
-                        await p.refreshPlaylist(playlist.id);
-                      },
-                    ),
-                  if (playlist.source == 'manual')
-                    IconButton(
-                      tooltip: 'Excluir lista',
-                      icon: const Icon(Icons.delete_outline, size: 20, color: Colors.white38),
-                      onPressed: () async {
-                        final confirmed = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: Text('Excluir "${playlist.name}"?'),
-                            content: const Text(
-                              'Os canais em cache desta lista também serão removidos. '
-                              'Listas vindas de add-ons devem ser removidas pela tela de Add-ons.',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text('Cancelar'),
-                              ),
-                              FilledButton(
-                                onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('Excluir'),
-                              ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            if (playlist.favorite) ...[
+                              const Icon(Icons.star_rounded,
+                                  size: 15, color: Colors.amberAccent),
+                              const SizedBox(width: 4),
                             ],
-                          ),
-                        );
-                        if (confirmed == true && context.mounted) {
-                          await context.read<M3uPlaylistProvider>().removePlaylist(playlist.id);
-                        }
-                      },
-                    )
-                  else
-                    const SizedBox(width: 44),
-                  Switch(
-                    value: playlist.enabled,
-                    activeColor: Colors.tealAccent,
-                    onChanged: (v) =>
-                        context.read<M3uPlaylistProvider>().setEnabled(playlist.id, v),
+                            Expanded(
+                              child: Text(
+                                playlist.name,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: playlist.enabled
+                                      ? Colors.white
+                                      : Colors.white38,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Adicionada em ${_addedLabel(playlist.addedAt)}',
+                          style: const TextStyle(
+                              fontSize: 10.5, color: Colors.white30),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // ⭐ Favoritar
+                  IconButton(
+                    tooltip: playlist.favorite
+                        ? 'Remover dos favoritos'
+                        : 'Favoritar lista',
+                    icon: Icon(
+                      playlist.favorite
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
+                      size: 22,
+                      color: playlist.favorite
+                          ? Colors.amberAccent
+                          : Colors.white24,
+                    ),
+                    onPressed: () {
+                      Haptics.success();
+                      context.read<M3uPlaylistProvider>().toggleFavorite(playlist.id);
+                    },
+                  ),
+                  // ⋮ Menu: renomear, atualizar, excluir
+                  PopupMenuButton<String>(
+                    tooltip: 'Opções da lista',
+                    color: const Color(0xFF2A2A2A),
+                    onSelected: (action) async {
+                      switch (action) {
+                        case 'open':
+                          onOpen();
+                          break;
+                        case 'rename':
+                          _renameDialog(context);
+                          break;
+                        case 'refresh':
+                          Haptics.light();
+                          await context
+                              .read<M3uPlaylistProvider>()
+                              .refreshPlaylist(playlist.id);
+                          break;
+                        case 'remove':
+                          _confirmRemove(context);
+                          break;
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'open',
+                        child: Row(children: [
+                          Icon(Icons.tv_rounded, size: 18),
+                          SizedBox(width: 8),
+                          Text('Ver canais'),
+                        ]),
+                      ),
+                      PopupMenuItem(
+                        value: 'rename',
+                        child: Row(children: [
+                          Icon(Icons.edit_rounded, size: 18),
+                          SizedBox(width: 8),
+                          Text('Renomear'),
+                        ]),
+                      ),
+                      PopupMenuItem(
+                        value: 'refresh',
+                        child: Row(children: [
+                          Icon(Icons.sync_rounded, size: 18),
+                          SizedBox(width: 8),
+                          Text('Atualizar agora'),
+                        ]),
+                      ),
+                      PopupMenuItem(
+                        value: 'remove',
+                        child: Row(children: [
+                          Icon(Icons.delete_outline, size: 18),
+                          SizedBox(width: 8),
+                          Text('Excluir lista'),
+                        ]),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
               Text(
                 playlist.url,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 11, color: Colors.white38),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Wrap(
                 spacing: 6,
                 runSpacing: 4,
@@ -363,15 +434,35 @@ class _PlaylistCard extends StatelessWidget {
                     playlist.channelCount > 0
                         ? '${playlist.channelCount} canais'
                         : 'sem canais',
-                    color: playlist.channelCount > 0 ? Colors.tealAccent : Colors.white24,
+                    color: playlist.channelCount > 0
+                        ? Colors.tealAccent
+                        : Colors.white24,
                   ),
                   if (playlist.isFromAddon)
-                    _badge('Add-on: ${addonName ?? 'externo'}', color: Colors.deepOrangeAccent),
+                    _badge('Add-on: ${addonName ?? 'externo'}',
+                        color: Colors.deepOrangeAccent),
                   if (playlist.lastUpdated != null)
-                    _badge('Atualizada ${_ago(playlist.lastUpdated!)}', color: Colors.blueGrey),
-                  if (playlist.epgUrl != null) _badge('EPG ✔', color: Colors.lightGreen),
+                    _badge('Atualizada ${_ago(playlist.lastUpdated!)}',
+                        color: Colors.blueGrey),
+                  if (playlist.epgUrl != null)
+                    _badge('EPG ✔', color: Colors.lightGreen),
                 ],
               ),
+              if (refreshing)
+                const Padding(
+                  padding: EdgeInsets.only(top: 10),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2)),
+                      SizedBox(width: 8),
+                      Text('Baixando e processando a lista…',
+                          style: TextStyle(fontSize: 11, color: Colors.white38)),
+                    ],
+                  ),
+                ),
               if (playlist.lastError != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
@@ -380,11 +471,93 @@ class _PlaylistCard extends StatelessWidget {
                     style: const TextStyle(fontSize: 11, color: Colors.redAccent),
                   ),
                 ),
+              const SizedBox(height: 8),
+              // ===== CTA: onde acessar o conteúdo (affordance clara) =====
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.tealAccent.withOpacity(0.14),
+                    foregroundColor: Colors.tealAccent,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                  onPressed: () {
+                    Haptics.medium();
+                    onOpen();
+                  },
+                  icon: const Icon(Icons.tv_rounded, size: 18),
+                  label: const Text(
+                    'Ver canais desta lista',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  void _renameDialog(BuildContext context) {
+    final controller = TextEditingController(text: playlist.name);
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Renomear lista'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Nome da lista',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () {
+              final name = controller.text.trim();
+              if (name.isNotEmpty) {
+                context.read<M3uPlaylistProvider>().renamePlaylist(playlist.id, name);
+                AppSnack.success(context, 'Lista renomeada.');
+              }
+              Navigator.pop(ctx);
+            },
+            child: const Text('Salvar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmRemove(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Excluir "${playlist.name}"?'),
+        content: const Text(
+          'Os canais em cache desta lista também serão removidos. '
+          'Listas vindas de add-ons devem ser removidas pela tela de Add-ons.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Excluir'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      Haptics.medium();
+      await context.read<M3uPlaylistProvider>().removePlaylist(playlist.id);
+    }
   }
 
   Widget _badge(String text, {required Color color}) {
@@ -408,5 +581,17 @@ class _PlaylistCard extends StatelessWidget {
     if (diff.inMinutes < 60) return 'há ${diff.inMinutes}min';
     if (diff.inHours < 24) return 'há ${diff.inHours}h';
     return 'há ${diff.inDays}d';
+  }
+
+  String _addedLabel(DateTime? dt) {
+    if (dt == null) return '—';
+    final d = dt.toLocal();
+    const months = [
+      'jan', 'fev', 'mar', 'abr', 'mai', 'jun',
+      'jul', 'ago', 'set', 'out', 'nov', 'dez'
+    ];
+    final hh = d.hour.toString().padLeft(2, '0');
+    final mm = d.minute.toString().padLeft(2, '0');
+    return '${d.day} ${months[d.month - 1]} ${d.year} às $hh:$mm';
   }
 }

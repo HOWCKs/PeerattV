@@ -35,7 +35,17 @@ class M3uPlaylistProvider extends ChangeNotifier {
   String? _lastError;
   String? _lastMessage;
 
-  List<M3uPlaylist> get playlists => List.unmodifiable(_playlists);
+  List<M3uPlaylist> get playlists {
+    // Favoritas primeiro; dentro de cada grupo, mais recentes primeiro.
+    final sorted = [..._playlists];
+    sorted.sort((a, b) {
+      if (a.favorite != b.favorite) return a.favorite ? -1 : 1;
+      final aa = a.addedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bb = b.addedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return bb.compareTo(aa);
+    });
+    return List.unmodifiable(sorted);
+  }
   bool get busy => _busy;
   bool get loaded => _loaded;
   String? get lastError => _lastError;
@@ -234,6 +244,15 @@ class M3uPlaylistProvider extends ChangeNotifier {
     _playlists.removeWhere((p) => p.id == id);
     _channelsByPlaylist.remove(id);
     await _removeCachedChannels(id);
+    await _persistPlaylists();
+    notifyListeners();
+  }
+
+  Future<void> toggleFavorite(String id) async {
+    final idx = _playlists.indexWhere((p) => p.id == id);
+    if (idx < 0) return;
+    _playlists[idx] =
+        _playlists[idx].copyWith(favorite: !_playlists[idx].favorite);
     await _persistPlaylists();
     notifyListeners();
   }

@@ -44,6 +44,19 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Cache local completo com timestamp.
   - Fallback automático para dados em cache quando a conexão falhar ou houver degradação em serviços externos.
 
+## Novidades v1.8 — Gerenciador M3U premium + Pacote B no player
+
+- 📋 **Gerenciador de M3U redesenhado**:
+  - affordance clara de onde está o conteúdo: **"Ver canais desta lista"** (botão + card inteiro tocável + ícone ▶) com haptics;
+  - **⭐ favoritar listas** (aparecem no topo) e **data/hora de adição** em cada card;
+  - ordenação **favoritas → mais recentes → mais antigas**;
+  - menu por lista: **Renomear**, **Atualizar agora**, **Ver canais**, **Excluir**.
+- ▶️ **Player (Pacote B)**:
+  - **Double-tap** nas laterais para **∓10s** com ripple e haptics;
+  - **Etapas de conexão visíveis** ("Conectando ao canal… autenticando e preparando") até o primeiro frame — fim da dúvida "travou?";
+  - **EPG com sinopse**: toque no banner "Agora" para ver a descrição completa do programa (agora extraída do XMLTV);
+  - painel lateral e banner mantidos (fecham só com X/arrasto).
+
 ## Novidades v1.7 — Pacote de UX (feedback tátil + skeletons + microcopy)
 
 - 📳 **Feedback tátil central** (com toggle em ⚙ Configurações no menu): toque nos tiles, foco por D-pad, **tick ao trocar de canal**, **duplo pulso ao favoritar**, pulso grave em erros, confirmação em importações
