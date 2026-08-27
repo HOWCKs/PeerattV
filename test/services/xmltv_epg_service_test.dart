@@ -87,7 +87,7 @@ void main() {
       final comEntidade = await XmltvEpgService.parseXmltvString(
           '<tv><programme start="20260826100000 -0300" stop="20260826110000 -0300" channel="c">'
           '<title>A &amp; B</title><desc>Resumo &quot;especial&quot;</desc></programme></tv>',
-          now: now);
+          now: DateTime.utc(2026, 8, 26, 13, 30));
       final prog = comEntidade.byChannel['c']!.now!;
       expect(prog.title, 'A & B');
       expect(prog.description, 'Resumo "especial"');
