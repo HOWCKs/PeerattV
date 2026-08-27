@@ -11,7 +11,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show GZipCodec, ZLibCodec;
+import 'dart:io' show GZipCodec, ZLibCodec, HttpException;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
