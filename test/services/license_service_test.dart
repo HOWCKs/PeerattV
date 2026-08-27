@@ -21,23 +21,28 @@ void main() {
   group('LicenseService — trial de 3 horas', () {
     test('não iniciado → inativo; após iniciar → ativo por 3h', () async {
       final svc = LicenseService();
-      final now = DateTime(2026, 9, 1, 12);
+      // startTrial usa DateTime.now() internamente; testamos com horários
+      // relativos ao relógio real.
+      final before = DateTime.now();
 
       expect(await svc.isTrialStarted(), isFalse);
-      expect(await svc.isTrialActive(now), isFalse);
+      expect(await svc.isTrialActive(before), isFalse);
 
       final start = await svc.startTrial();
-      expect(start, now);
-      expect(await svc.isTrialStarted(), isTrue);
-      expect(await svc.isTrialActive(now), isTrue);
-
-      // 2h59m ainda ativo
-      expect(
-          await svc.isTrialActive(now.add(const Duration(minutes: 179))),
+      expect(start.isAfter(before.subtract(const Duration(seconds: 5))),
           isTrue);
-      // 3h01m encerrado
+      expect(await svc.isTrialStarted(), isTrue);
+      expect(await svc.isTrialActive(DateTime.now()), isTrue);
+
+      // +2h59m ainda ativo (dentro da janela de 3h)
       expect(
-          await svc.isTrialActive(now.add(const Duration(minutes: 181))),
+          await svc
+              .isTrialActive(DateTime.now().add(const Duration(minutes: 179))),
+          isTrue);
+      // +3h01m encerrado
+      expect(
+          await svc
+              .isTrialActive(DateTime.now().add(const Duration(minutes: 181))),
           isFalse);
     });
 
@@ -51,8 +56,8 @@ void main() {
     test('trialRemaining cessa em zero', () async {
       final svc = LicenseService();
       final start = await svc.startTrial();
-      final remaining =
-          await svc.trialRemaining(start.add(const Duration(hours: 5)));
+      final remaining = await svc
+          .trialRemaining(start.add(const Duration(hours: 5)));
       expect(remaining, Duration.zero);
     });
   });
