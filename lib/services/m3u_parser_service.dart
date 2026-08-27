@@ -58,6 +58,7 @@ class M3uParserService {
     String? epgUrl;
     int ignored = 0;
 
+    double? pendingDuration;
     String? pendingName;
     String? pendingLogo;
     String? pendingGroup;
@@ -79,6 +80,10 @@ class M3uParserService {
       if (line.startsWith('#EXTINF')) {
         // Fecha uma entrada anterior sem URL (inválida).
         if (hasPendingEntry) ignored++;
+        final durMatch =
+            RegExp(r'^#EXTINF:\s*(-?\d+(?:\.\d+)?)').firstMatch(line);
+        pendingDuration =
+            durMatch != null ? double.tryParse(durMatch.group(1)!) : null;
         final attrPart = _attrsOfExtInf(line);
         final attrs = _parseAttrs(attrPart);
         pendingName = _nameOfExtInf(line, attrPart.length);
@@ -139,12 +144,14 @@ class M3uParserService {
           userAgent: pendingUserAgent,
           playlistId: playlistId,
           playlistName: playlistName,
+          durationHint: pendingDuration,
         ));
         if (channels.length >= maxChannels) break;
       } else if (hasPendingEntry) {
         ignored++;
       }
       hasPendingEntry = false;
+      pendingDuration = null;
       pendingName = null;
       pendingLogo = null;
       pendingGroup = null;

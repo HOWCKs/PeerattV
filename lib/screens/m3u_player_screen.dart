@@ -284,19 +284,26 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
                       key: ValueKey(_channel.id),
                       stream: _stream,
                       aspectRatioMode: _aspectMode,
+                      isLive: _channel.isLive,
+                      hideChewieControls: true,
                       onError: (message) {
                         if (mounted) setState(() => _error = message);
                       },
                       onFirstFrame: () {
                         if (mounted) setState(() => _firstFrame = true);
                       },
-                      onControllerReady: (c) => _videoController = c,
+                      onControllerReady: (c) {
+                        _videoController = c;
+                        if (mounted) setState(() {});
+                      },
                     )
                   : _errorView(),
             ),
-            // Double-tap: seek ∓10s com ripple na lateral
-            _doubleTapZones(),
+            // Double-tap seek (∓10s) — apenas em conteúdo gravado (VOD).
+            if (_channel.isVod) _doubleTapZones(),
             _topBar(),
+            _liveBadge(),
+            if (_showControls) _transportControls(),
             if (_showControls) _bottomBar(),
             _infoBanner(),
             _sideScrim(),
@@ -672,6 +679,203 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
   // ---------------------------------------------------------------------------
   // Bottom bar
   // ---------------------------------------------------------------------------
+
+  // ---------------------------------------------------------------------------
+  // Badge AO VIVO / VOD (sempre visível no canto superior)
+  // ---------------------------------------------------------------------------
+
+  Widget _liveBadge() {
+    final live = _channel.isLive;
+    return Positioned(
+      top: MediaQuery.of(context).padding.top + 64,
+      right: 12,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: live
+              ? Colors.redAccent.withOpacity(0.9)
+              : Colors.black.withOpacity(0.6),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white.withOpacity(0.15)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (live)
+              Container(
+                width: 7,
+                height: 7,
+                decoration: const BoxDecoration(
+                    color: Colors.white, shape: BoxShape.circle),
+              )
+            else
+              const Icon(Icons.movie_creation_outlined,
+                  size: 12, color: Colors.white70),
+            const SizedBox(width: 6),
+            Text(
+              live ? 'AO VIVO' : 'VOD',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10.5,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.6,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Controles de transporte próprios (grandes) — play/pause + posição
+  // ---------------------------------------------------------------------------
+
+  Widget _transportControls() {
+    final controller = _videoController;
+    if (controller == null || !_firstFrame) return const SizedBox.shrink();
+
+    return Positioned(
+      left: 16,
+      right: 16,
+      bottom: 84,
+      child: AnimatedBuilder(
+        animation: controller,
+        builder: (context, _) {
+          final v = controller.value;
+          final playing = v.isPlaying;
+          final position = v.position;
+          final duration = v.duration;
+          final live = _channel.isLive;
+
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.black.withOpacity(0.72),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.white.withOpacity(0.12)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // ===== Linha 1: play/pause GRANDE + status =====
+                Row(
+                  children: [
+                    // Play/Pause 56px de alvo
+                    Material(
+                      color: Colors.deepPurpleAccent,
+                      borderRadius: BorderRadius.circular(32),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(32),
+                        onTap: () {
+                          Haptics.medium();
+                          playing
+                              ? controller.pause()
+                              : (live
+                                  ? _recoverLiveIn(controller)
+                                  : controller.play());
+                        },
+                        child: SizedBox(
+                          width: 56,
+                          height: 44,
+                          child: Icon(
+                            playing
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            color: Colors.white,
+                            size: 34,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: live
+                          ? Row(
+                              children: [
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: const BoxDecoration(
+                                      color: Colors.redAccent,
+                                      shape: BoxShape.circle),
+                                ),
+                                const SizedBox(width: 7),
+                                const Text(
+                                  'AO VIVO — transmissão em tempo real',
+                                  style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Barra de progresso real (VOD)
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(3),
+                                  child: LinearProgressIndicator(
+                                    value: duration.inMilliseconds > 0
+                                        ? position.inMilliseconds /
+                                            duration.inMilliseconds
+                                        : 0,
+                                    minHeight: 4,
+                                    backgroundColor: Colors.white24,
+                                    valueColor:
+                                        const AlwaysStoppedAnimation(
+                                            Colors.deepPurpleAccent),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${_fmt(position)} / ${_fmt(duration)}',
+                                  style: const TextStyle(
+                                      color: Colors.white60, fontSize: 11),
+                                ),
+                              ],
+                            ),
+                    ),
+                    if (!live)
+                      IconButton(
+                        tooltip: 'Voltar 10s',
+                        icon: const Icon(Icons.replay_10_rounded,
+                            color: Colors.white70, size: 28),
+                        onPressed: () => _seekBy(-10),
+                      ),
+                    if (!live)
+                      IconButton(
+                        tooltip: 'Avançar 10s',
+                        icon: const Icon(Icons.forward_10_rounded,
+                            color: Colors.white70, size: 28),
+                        onPressed: () => _seekBy(10),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _recoverLiveIn(VideoPlayerController controller) async {
+    try {
+      final v = controller.value;
+      final edge = v.buffered.isNotEmpty ? v.buffered.last.end : v.duration;
+      await controller.seekTo(edge);
+    } catch (_) {}
+    await controller.play();
+  }
+
+  String _fmt(Duration d) {
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final h = d.inHours;
+    return h > 0 ? '$h:$m:$s' : '$m:$s';
+  }
 
   Widget _bottomBar() {
     final hasPrev = _index > 0;

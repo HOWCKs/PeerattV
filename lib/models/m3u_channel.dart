@@ -14,6 +14,8 @@ class M3uChannel {
   final String? userAgent;
   final String playlistId;
   final String playlistName;
+  /// Duração declarada no #EXTINF (>0 indica conteúdo gravado/VOD).
+  final double? durationHint;
 
   const M3uChannel({
     required this.id,
@@ -26,7 +28,29 @@ class M3uChannel {
     this.userAgent,
     required this.playlistId,
     required this.playlistName,
+    this.durationHint,
   });
+
+  static final RegExp _vodGroup = RegExp(
+      r'filme|movie|s[ée]rie|vod|novela|anime|desenho|document[áa]rio|concert|show|collab|maraton',
+      caseSensitive: false);
+
+  /// Heurística VOD vs Ao vivo:
+  /// - #EXTINF com duração positiva → VOD;
+  /// - extensão de arquivo de vídeo na URL → VOD;
+  /// - grupo típico de catálogo (Filmes/Séries/etc.) → VOD;
+  /// - caso contrário → AO VIVO (padrão em IPTV).
+  bool get isVod {
+    if (durationHint != null && durationHint! > 0) return true;
+    final lower = url.toLowerCase();
+    if (RegExp(r'\.(mp4|mkv|avi|mov|webm|flv|mpg|mpeg)(\?|&|$)').hasMatch(lower)) {
+      return true;
+    }
+    if (group != null && _vodGroup.hasMatch(group!)) return true;
+    return false;
+  }
+
+  bool get isLive => !isVod;
 
   /// Hash FNV-1a determinístico (estável entre execuções, diferente de
   /// [Object.hashCode]) usado para gerar ids estáveis por canal.
@@ -72,6 +96,7 @@ class M3uChannel {
         'user_agent': userAgent,
         'playlist_id': playlistId,
         'playlist_name': playlistName,
+        'duration_hint': durationHint,
       };
 
   factory M3uChannel.fromJson(Map<String, dynamic> json) {
@@ -86,6 +111,7 @@ class M3uChannel {
       userAgent: json['user_agent'] as String?,
       playlistId: json['playlist_id'] as String? ?? '',
       playlistName: json['playlist_name'] as String? ?? '',
+      durationHint: (json['duration_hint'] as num?)?.toDouble(),
     );
   }
 

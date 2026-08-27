@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
@@ -26,6 +28,10 @@ class VideoPlayerWidget extends StatefulWidget {
   final VoidCallback? onFirstFrame;
   /// Entrega o controller para a tela pai (seek, posição etc.).
   final ValueChanged<VideoPlayerController>? onControllerReady;
+  /// Transmissão ao vivo: ativa recuperação automática e UI de live.
+  final bool isLive;
+  /// Oculta os controles do chewie (a tela pai desenha os seus).
+  final bool hideChewieControls;
 
   const VideoPlayerWidget({
     super.key,
@@ -34,6 +40,8 @@ class VideoPlayerWidget extends StatefulWidget {
     this.aspectRatioMode = PlayerAspectRatioMode.fit16x9,
     this.onFirstFrame,
     this.onControllerReady,
+    this.isLive = false,
+    this.hideChewieControls = false,
   });
 
   @override
@@ -48,6 +56,89 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   String? _errorMessage;
   bool _isBuffering = false;
 
+  // ---- Recuperação automática de live ----
+  Timer? _liveWatchdog;
+  int _liveRetries = 0;
+  static const int _maxLiveRetries = 5;
+
+  void _startLiveWatchdog() {
+    if (!widget.isLive) return;
+    _liveWatchdog?.cancel();
+    _liveWatchdog = Timer.periodic(const Duration(seconds: 3), (_) {
+      final controller = _videoController;
+      if (!mounted || controller == null || _hasError || !_isInitialized) return;
+      final v = controller.value;
+
+      // Travou no fim do buffer ou pausou sozinho → volta para a borda
+      // ao vivo e retoma o play (sem tocar no usuário).
+      final atEdge = v.buffered.isNotEmpty &&
+          (v.position.inMilliseconds >=
+              v.buffered.last.end.inMilliseconds - 700);
+      if ((!v.isPlaying && !v.isBuffering && atEdge) ||
+          (!v.isPlaying && v.isBuffering && atEdge)) {
+        _recoverLive();
+      }
+    });
+  }
+
+  Future<void> _recoverLive() async {
+    final controller = _videoController;
+    if (controller == null || !mounted) return;
+    try {
+      // Borda ao vivo = fim do que está bufferizado (ou duração).
+      final v = controller.value;
+      final edge = v.buffered.isNotEmpty
+          ? v.buffered.last.end
+          : v.duration;
+      await controller.seekTo(edge);
+      await controller.play();
+    } catch (_) {}
+  }
+
+  Future<void> _reloadLive() async {
+    if (_liveRetries >= _maxLiveRetries) return;
+    _liveRetries++;
+    final url = widget.stream.url;
+    final headers = <String, String>{};
+    if (widget.stream.userAgent != null) {
+      headers['User-Agent'] = widget.stream.userAgent!;
+    }
+    if (widget.stream.referrer != null) {
+      headers['Referer'] = widget.stream.referrer!;
+    }
+    _disposeControllers();
+    if (!mounted) return;
+    setState(() {
+      _hasError = false;
+      _errorMessage = null;
+      _isInitialized = false;
+      _isBuffering = true;
+    });
+    await Future.delayed(const Duration(milliseconds: 1500));
+    if (!mounted) return;
+    try {
+      final uri = Uri.parse(url);
+      final controller =
+          VideoPlayerController.networkUrl(uri, httpHeaders: headers);
+      _videoController = controller;
+      widget.onControllerReady?.call(controller);
+      await controller.initialize();
+      if (!mounted) return;
+      _createChewieController();
+      setState(() {
+        _isInitialized = true;
+        _isBuffering = false;
+      });
+      widget.onFirstFrame?.call();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isBuffering = false;
+        });
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -57,6 +148,13 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   @override
   void didUpdateWidget(covariant VideoPlayerWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.isLive != widget.isLive) {
+      if (widget.isLive) {
+        _startLiveWatchdog();
+      } else {
+        _liveWatchdog?.cancel();
+      }
+    }
     if (oldWidget.stream.url != widget.stream.url) {
       _disposeControllers();
       _initializePlayer();
@@ -77,6 +175,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
 
   @override
   void dispose() {
+    _liveWatchdog?.cancel();
     _disposeControllers();
     super.dispose();
   }
@@ -127,6 +226,11 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
         if (value.hasError) {
           final raw = value.errorDescription ?? 'Erro desconhecido no player';
           if (!_hasError) {
+            if (widget.isLive && _liveRetries < _maxLiveRetries) {
+              _hasError = false; // recuperação silenciosa
+              _reloadLive();
+              return;
+            }
             final friendly = friendlyPlayerError(raw);
             final detail = compactTechnicalDetail(raw);
             setState(() {
@@ -151,6 +255,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
       if (!mounted) return;
 
       _createChewieController();
+      _startLiveWatchdog();
 
       setState(() {
         _isInitialized = true;
@@ -173,13 +278,15 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     final double targetRatio = widget.aspectRatioMode.ratio ??
         (_videoController!.value.aspectRatio > 0 ? _videoController!.value.aspectRatio : 16 / 9);
 
+    _liveWatchdog?.cancel();
     _chewieController = ChewieController(
       videoPlayerController: _videoController!,
       autoPlay: true,
       looping: false,
+      isLive: widget.isLive,
       allowFullScreen: true,
       allowMuting: true,
-      showControls: true,
+      showControls: !widget.hideChewieControls,
       aspectRatio: targetRatio,
       materialProgressColors: ChewieProgressColors(
         playedColor: Colors.deepPurpleAccent,

@@ -44,6 +44,13 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Cache local completo com timestamp.
   - Fallback automático para dados em cache quando a conexão falhar ou houver degradação em serviços externos.
 
+## Novidades v1.8.1 — Player estável: Ao vivo vs VOD
+
+- 🔴 **O app agora distingue AO VIVO de conteúdo gravado (VOD)** nas listas: duração do `#EXTINF`, extensão do arquivo (`.mp4/.mkv/…`) e grupos (Filmes/Séries/Novelas…) — badge **AO VIVO** (vermelho) ou **VOD** nos cards e no player.
+- 🔄 **Recuperação automática de transmissões ao vivo**: quando o buffer encosta na borda ou o stream pausa sozinho, o player volta para a borda ao vivo e retoma **sem tocar em nada**; em erros de live, recarrega até 5 vezes antes de reportar.
+- 🎛 **Controles de transporte próprios e grandes** (play/pause 56px) no player de listas; barra de progresso real **apenas em VOD** (com ↺10/↻10) — no ao vivo, pill **AO VIVO** sem barra enganosa (adeus barra travada saindo da tela).
+- ✅ TV ao Vivo (iptv-org) com as mesmas recuperação e semântica de live.
+
 ## Novidades v1.8 — Gerenciador M3U premium + Pacote B no player
 
 - 📋 **Gerenciador de M3U redesenhado**:
