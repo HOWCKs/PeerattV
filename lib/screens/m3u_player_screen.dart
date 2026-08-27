@@ -67,6 +67,14 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
   bool _firstFrame = false;
   VideoPlayerController? _videoController;
 
+  // Pacote C: gestos verticais (volume esquerda, brilho direita)
+  double? _gestureStartValue;
+  bool _gestureIsVolume = false;
+  double _volume = 1.0;
+  double _brightness = 1.0;
+  bool _showGestureHud = false;
+  String _gestureHudLabel = '';
+
   M3uPlaylistProvider get _m3u => context.read<M3uPlaylistProvider>();
 
   @override
@@ -342,20 +350,28 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
     return Positioned.fill(
       child: Row(
         children: [
+          // Esquerda: volume (vertical) + borda p/ painel (horizontal) + −10s
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               onDoubleTap: () => _seekBy(-10),
-              onVerticalDragStart: (d) {
+              onHorizontalDragStart: (d) {
                 if (d.localPosition.dx < 40 && !_sideOpen) _openSide();
               },
+              onVerticalDragStart: (d) => _startGesture(d, true),
+              onVerticalDragUpdate: (d) => _updateGesture(d),
+              onVerticalDragEnd: (_) => _endGesture(),
               child: const SizedBox.expand(),
             ),
           ),
+          // Direita: brilho (vertical) + +10s
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               onDoubleTap: () => _seekBy(10),
+              onVerticalDragStart: (d) => _startGesture(d, false),
+              onVerticalDragUpdate: (d) => _updateGesture(d),
+              onVerticalDragEnd: (_) => _endGesture(),
               child: const SizedBox.expand(),
             ),
           ),
@@ -449,6 +465,80 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
             child: const Text('Fechar'),
           ),
         ],
+      ),
+    );
+  }
+
+  void _startGesture(DragStartDetails d, bool isVolumeSide) {
+    _gestureStartValue = isVolumeSide ? _volume : _brightness;
+    _gestureIsVolume = isVolumeSide;
+    _gestureHudLabel = isVolumeSide ? 'Volume' : 'Brilho';
+    setState(() => _showGestureHud = true);
+  }
+
+  void _updateGesture(DragUpdateDetails d) {
+    if (_gestureStartValue == null) return;
+    final delta = -d.delta.dy / 300;
+    final newValue = (_gestureStartValue! + delta).clamp(0.0, 1.0);
+    if (_gestureIsVolume) {
+      _volume = newValue;
+      _videoController?.setVolume(_volume);
+      _gestureHudLabel = 'Volume ${(_volume * 100).round()}%';
+    } else {
+      _brightness = newValue;
+      _gestureHudLabel = 'Brilho ${(_brightness * 100).round()}%';
+    }
+    setState(() {});
+  }
+
+  void _endGesture() {
+    Future.delayed(const Duration(milliseconds: 700), () {
+      if (mounted) setState(() => _showGestureHud = false);
+    });
+  }
+
+  Widget _gestureHud() {
+    if (!_showGestureHud) return const SizedBox.shrink();
+    return Positioned(
+      left: 28,
+      top: 0,
+      bottom: 0,
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.black.withOpacity(0.7),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                _gestureIsVolume
+                    ? Icons.volume_up_rounded
+                    : Icons.brightness_6_rounded,
+                color: Colors.white,
+                size: 28,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _gestureHudLabel,
+                style: const TextStyle(color: Colors.white, fontSize: 12),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                width: 90,
+                child: LinearProgressIndicator(
+                  value: _gestureIsVolume ? _volume : _brightness,
+                  minHeight: 4,
+                  backgroundColor: Colors.white24,
+                  valueColor:
+                      const AlwaysStoppedAnimation(Colors.deepPurpleAccent),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
