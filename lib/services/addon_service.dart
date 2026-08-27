@@ -12,6 +12,7 @@ import 'm3u_service.dart';
 class AddonService {
   static const String _reposKey = 'addon_repos_json';
   static const String _installedKey = 'addon_installed_json';
+  static const String _settingsStoreKey = 'addon_settings_store';
 
   final M3uService m3uService;
 
@@ -183,6 +184,45 @@ class AddonService {
       _installedKey,
       jsonEncode(addons.map((a) => a.toJson()).toList()),
     );
+  }
+
+  /// Valores preenchidos pelo usuário no settings.xml de um add-on.
+  Future<Map<String, String>> loadAddonSettings(String addonId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_settingsStoreKey);
+      if (raw == null) return {};
+      final store = jsonDecode(raw) as Map<String, dynamic>;
+      final entry = store[addonId];
+      if (entry is! Map<String, dynamic>) return {};
+      return entry.map((k, v) => MapEntry(k, v.toString()));
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> saveAddonSettings(
+      String addonId, Map<String, String> values) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final store = await _loadSettingsStore(prefs);
+      store[addonId] = values;
+      await prefs.setString(
+          _settingsStoreKey, jsonEncode(store));
+    } catch (_) {}
+  }
+
+  Future<Map<String, Map<String, String>>> _loadSettingsStore(
+      SharedPreferences prefs) async {
+    try {
+      final raw = prefs.getString(_settingsStoreKey);
+      if (raw == null) return {};
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return decoded.map((k, v) => MapEntry(
+          k, (v as Map<String, dynamic>).map((a, b) => MapEntry(a, b.toString()))));
+    } catch (_) {
+      return {};
+    }
   }
 
   // ---------------------------------------------------------------------------

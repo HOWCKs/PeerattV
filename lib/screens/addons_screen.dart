@@ -8,6 +8,8 @@ import '../providers/m3u_playlist_provider.dart';
 import '../services/kodi_addon_analyzer.dart';
 import '../services/addon_service.dart';
 import '../services/kodi_repo_service.dart';
+import '../services/kodi_settings_service.dart';
+import 'kodi_settings_page.dart';
 
 /// Tela de Add-ons estilo Kodi com três abas:
 /// - Instalados: gerencia add-ons instalados (ativar/desativar/desinstalar);
@@ -204,6 +206,58 @@ class _AnalysisReportDialog extends StatelessWidget {
                 style: const TextStyle(fontSize: 11.5, color: Colors.white38),
               ),
               const SizedBox(height: 10),
+              if (report.settings != null && report.settings!.hasEditable)
+                Card(
+                  color: Colors.deepPurple.withOpacity(0.12),
+                  child: ListTile(
+                    leading: const Icon(Icons.tune_rounded,
+                        color: Colors.deepPurpleAccent),
+                    title: const Text('Configurar add-on',
+                        style: TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.bold)),
+                    subtitle: const Text(
+                        'Credenciais/lista do settings.xml → importa M3U',
+                        style: TextStyle(fontSize: 11, color: Colors.white38)),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () async {
+                      final values = await Navigator.push<Map<String, String>>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => KodiSettingsPage(
+                            addonName: addon.name,
+                            template: report.settings!,
+                            initialValues: await context
+                                .read<AddonProvider>()
+                                .getAddonSettings(addon.id),
+                          ),
+                        ),
+                      );
+                      if (values == null || !context.mounted) return;
+                      await context
+                          .read<AddonProvider>()
+                          .saveAddonSettings(addon.id, values);
+                      final detection = findXtreamCandidates(
+                          values, report.settings!.fields);
+                      if (!context.mounted) return;
+                      if (detection.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            backgroundColor: Color(0xFF7A2E2E),
+                            content: Text(
+                                'Não encontrei servidor/usuário/senha nos campos preenchidos.'),
+                          ),
+                        );
+                        return;
+                      }
+                      await showDialog<void>(
+                        context: context,
+                        builder: (_) => _XtreamImportDialog(
+                            addon: addon, detection: detection),
+                      );
+                    },
+                  ),
+              ),
+              const SizedBox(height: 10),
               if (report.hasPlaylists) ...[
                 const Text(
                   'Listas reproduzíveis encontradas:',
@@ -301,6 +355,187 @@ class _AnalysisReportDialog extends StatelessWidget {
   }
 }
 
+
+/// Roda a análise (download do zip + parse) com diálogo de progresso.
+Future<KodiContentReport?> _runKodiAnalysis(BuildContext context, Addon addon) async {
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Analisando add-on…'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const CircularProgressIndicator(),
+          const SizedBox(height: 14),
+          Text(
+            'Baixando e analisando o zip de "${addon.name}"…',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12.5, color: Colors.white60),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  final analyzer = KodiAddonAnalyzer();
+  try {
+    return await analyzer.analyze(addon);
+  } finally {
+    analyzer.dispose();
+    if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+  }
+}
+
+/// Fluxo "Configurar add-on": análise → página de settings → detecção
+/// Xtream → diálogo de importação (M3U + EPG).
+Future<void> _configureKodiAddon(BuildContext context, Addon addon) async {
+  final provider = context.read<AddonProvider>();
+  final messenger = ScaffoldMessenger.of(context);
+
+  final report = await _runKodiAnalysis(context, addon);
+  if (!context.mounted) return;
+
+  final template = report?.settings;
+  if (report == null || template == null || !template.hasEditable) {
+    messenger.showSnackBar(const SnackBar(
+      content:
+          Text('Este add-on não expõe campos configuráveis no settings.xml.'),
+    ));
+    return;
+  }
+
+  final initial = await provider.getAddonSettings(addon.id);
+  if (!context.mounted) return;
+
+  final values = await Navigator.push<Map<String, String>>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => KodiSettingsPage(
+        addonName: addon.name,
+        template: template,
+        initialValues: initial,
+      ),
+    ),
+  );
+  if (values == null || !context.mounted) return;
+
+  await provider.saveAddonSettings(addon.id, values);
+
+  final detection = findXtreamCandidates(values, template.fields);
+  if (detection.isEmpty) {
+    messenger.showSnackBar(const SnackBar(
+      backgroundColor: Color(0xFF7A2E2E),
+      content: Text(
+          'Não encontrei servidor/usuário/senha nos campos preenchidos. '
+          'Verifique os valores e tente novamente.'),
+    ));
+    return;
+  }
+
+  await showDialog<void>(
+    context: context,
+    builder: (_) => _XtreamImportDialog(addon: addon, detection: detection),
+  );
+}
+
+/// Diálogo com os candidatos Xtream detectados e botões de importação.
+class _XtreamImportDialog extends StatelessWidget {
+  final Addon addon;
+  final XtreamDetection detection;
+
+  const _XtreamImportDialog({required this.addon, required this.detection});
+
+  @override
+  Widget build(BuildContext context) {
+    final m3u = context.read<M3uPlaylistProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    Future<void> add(String url, {String? epgUrl}) async {
+      final playlist = await m3u.addPlaylist(
+        name: addon.name,
+        url: url,
+        epgUrl: epgUrl,
+      );
+      messenger.showSnackBar(SnackBar(
+        content: Text(playlist != null && playlist.channelCount > 0
+            ? 'Lista adicionada: ${playlist.channelCount} canais carregados!'
+            : (m3u.lastError ?? 'Lista adicionada, mas sem canais.')),
+      ));
+      if (context.mounted) Navigator.pop(context);
+    }
+
+    return AlertDialog(
+      title: const Text('Importar lista do add-on'),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const Text(
+              'Credenciais Xtream detectadas nas configurações:',
+              style: TextStyle(fontSize: 12.5, color: Colors.white54),
+            ),
+            const SizedBox(height: 8),
+            for (final c in detection.candidates.take(5))
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(c.base,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 13)),
+                      Text('usuário: ${c.username}',
+                          style: const TextStyle(
+                              fontSize: 11, color: Colors.white38)),
+                      const SizedBox(height: 8),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.tealAccent,
+                          foregroundColor: Colors.black,
+                        ),
+                        icon: const Icon(Icons.playlist_add_rounded, size: 18),
+                        label: const Text('Adicionar lista + EPG',
+                            overflow: TextOverflow.ellipsis),
+                        onPressed: () => add(c.m3uUrl(), epgUrl: c.epgUrl()),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (detection.directUrls.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              const Text('URLs de lista prontas no add-on:',
+                  style: TextStyle(fontSize: 12.5, color: Colors.white54)),
+              for (final url in detection.directUrls.take(5))
+                Card(
+                  child: ListTile(
+                    dense: true,
+                    title: const Text('Adicionar',
+                        style: TextStyle(fontSize: 13)),
+                    subtitle: Text(url.toString(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 10.5)),
+                    trailing: const Icon(Icons.add_circle_outline_rounded,
+                        color: Colors.tealAccent),
+                    onTap: () => add(url.toString()),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Fechar')),
+      ],
+    );
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Aba: Instalados
@@ -417,6 +652,9 @@ class _AddonCard extends StatelessWidget {
               color: const Color(0xFF2A2A2A),
               onSelected: (action) async {
                 switch (action) {
+                  case 'configure':
+                    await _configureKodiAddon(context, addon);
+                    break;
                   case 'refresh':
                     if (addon.type == AddonType.playlist) {
                       final messenger = ScaffoldMessenger.of(context);
@@ -456,10 +694,16 @@ class _AddonCard extends StatelessWidget {
                     break;
                 }
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'refresh', child: Text('Atualizar lista')),
-                PopupMenuItem(value: 'details', child: Text('Detalhes')),
-                PopupMenuItem(value: 'uninstall', child: Text('Desinstalar')),
+              itemBuilder: (_) => [
+                if (addon.type == AddonType.kodi)
+                  const PopupMenuItem(
+                    value: 'configure',
+                    child: Text('Configurar add-on (credenciais/lista)'),
+                  ),
+                if (addon.type == AddonType.playlist)
+                  const PopupMenuItem(value: 'refresh', child: Text('Atualizar lista')),
+                const PopupMenuItem(value: 'details', child: Text('Detalhes')),
+                const PopupMenuItem(value: 'uninstall', child: Text('Desinstalar')),
               ],
             ),
           ],

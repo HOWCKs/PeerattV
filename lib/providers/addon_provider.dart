@@ -158,6 +158,15 @@ class AddonProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Valores salvos do settings.xml de um add-on (credenciais etc.).
+  Future<Map<String, String>> getAddonSettings(String addonId) =>
+      _service.loadAddonSettings(addonId);
+
+  Future<void> saveAddonSettings(
+      String addonId, Map<String, String> values) async {
+    await _service.saveAddonSettings(addonId, values);
+  }
+
   void clearMessages() {
     _lastError = null;
     _lastMessage = null;

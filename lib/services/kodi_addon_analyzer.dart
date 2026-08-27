@@ -22,6 +22,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/addon.dart';
 import 'kodi_repo_service.dart';
+import 'kodi_settings_service.dart';
 
 class KodiContentReport {
   final String addonId;
@@ -34,6 +35,8 @@ class KodiContentReport {
   final int filesScanned;
   final String? zipUrl;
   final String? error;
+  /// Template de configuração (resources/settings.xml) do add-on, se houver.
+  final KodiSettingsTemplate? settings;
 
   const KodiContentReport({
     required this.addonId,
@@ -46,6 +49,7 @@ class KodiContentReport {
     required this.filesScanned,
     this.zipUrl,
     this.error,
+    this.settings,
   });
 
   bool get hasPlaylists => m3uUrls.isNotEmpty || xtreamUrls.isNotEmpty;
@@ -122,6 +126,7 @@ class KodiAddonAnalyzer {
       final allText = StringBuffer();
       var layers = 0;
       var files = 0;
+      String? settingsXml;
 
       for (final file in archive.files) {
         if (!file.isFile) continue;
@@ -131,13 +136,27 @@ class KodiAddonAnalyzer {
         final content =
             utf8.decode(file.content as List<int>, allowMalformed: true);
         allText.writeln(content);
+        if (settingsXml == null &&
+            name.contains('settings') &&
+            name.endsWith('.xml')) {
+          settingsXml = content;
+        }
         final (decoded, usedLayers) = _decodeObfuscated(content);
         layers += usedLayers;
         if (usedLayers > 0) allText.writeln(decoded);
       }
 
+      KodiSettingsTemplate? settings;
+      if (settingsXml != null) {
+        try {
+          settings = parseKodiSettingsXml(settingsXml);
+        } catch (_) {
+          settings = null;
+        }
+      }
+
       return _reportFromText(addon, allText.toString(),
-          layers: layers, files: files, zipUrl: zipUrl);
+          layers: layers, files: files, zipUrl: zipUrl, settings: settings);
     } catch (e) {
       return KodiContentReport(
         addonId: addon.id,
@@ -159,6 +178,7 @@ class KodiAddonAnalyzer {
     required int layers,
     required int files,
     String? zipUrl,
+    KodiSettingsTemplate? settings,
   }) {
     final urlPattern =
         RegExp(r"https?://[^\s'<>\\)\]\}]+", caseSensitive: false);
@@ -205,6 +225,7 @@ class KodiAddonAnalyzer {
       layersDecoded: layers,
       filesScanned: files,
       zipUrl: zipUrl,
+      settings: settings,
     );
   }
 
