@@ -9,7 +9,9 @@ void main() {
 
   testWidgets('App abre no MainMenuScreen (estilo Kodi)', (WidgetTester tester) async {
     await tester.pumpWidget(const PeerattVApp());
-    // O header exibe o nome do app; o grid tem os tiles principais.
+    // Provider de settings carrega async no arranque; pump até estabilizar.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 800));
     expect(find.text('PeerattV'), findsOneWidget);
     expect(find.text('TV ao Vivo'), findsOneWidget);
@@ -21,6 +23,8 @@ void main() {
 
   testWidgets('Menu navega para o Gerenciador de M3U', (WidgetTester tester) async {
     await tester.pumpWidget(const PeerattVApp());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 800));
 
     await tester.tap(find.text('Listas M3U'));
