@@ -68,9 +68,8 @@ void main() {
       expect(find.byType(SkeletonChannelCard), findsNWidgets(3));
     });
   });
-}
 
-group('SettingsProvider — Pacote C', () {
+  group('SettingsProvider — Pacote C', () {
     test('tema OLED, fonte e sons persistem', () async {
       final settings = SettingsProvider();
       await settings.load();
@@ -94,3 +93,4 @@ group('SettingsProvider — Pacote C', () {
       expect(s2.themeMode, AppThemeMode.oled);
     });
   });
+}
