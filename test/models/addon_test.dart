@@ -121,12 +121,9 @@ void main() {
       expect(addon.enabled, isTrue);
     });
   });
-}
 
-void _m3uPlaylistExtra() {}
-
-group('M3uPlaylist — favoritos e data de adição', () {
-    test('addedAt default e persistência', () {
+  group('M3uPlaylist — favoritos e data de adição', () {
+    test('addedAt default e persistência de favorite', () {
       final p = M3uPlaylist(id: 'x', name: 'X', url: 'https://a.m3u');
       expect(p.addedAt, isNotNull);
       final restored = M3uPlaylist.fromJson(p.toJson());
@@ -136,3 +133,4 @@ group('M3uPlaylist — favoritos e data de adição', () {
       expect(M3uPlaylist.fromJson(withFav.toJson()).favorite, isTrue);
     });
   });
+}
