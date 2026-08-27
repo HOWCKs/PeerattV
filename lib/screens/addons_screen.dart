@@ -132,7 +132,6 @@ class AddonInstaller {
 /// importação para o Gerenciador de M3U. Para scrapers puros, explica
 /// com transparência que o conteúdo roda apenas dentro do Kodi.
 Future<void> analyzeKodiAddonContent(BuildContext context, Addon addon) async {
-  final m3u = context.read<M3uPlaylistProvider>();
   final messenger = ScaffoldMessenger.of(context);
 
   // Progresso
@@ -220,15 +219,17 @@ class _AnalysisReportDialog extends StatelessWidget {
                         style: TextStyle(fontSize: 11, color: Colors.white38)),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () async {
+                      final saved = await context
+                          .read<AddonProvider>()
+                          .getAddonSettings(addon.id);
+                      if (!context.mounted) return;
                       final values = await Navigator.push<Map<String, String>>(
                         context,
                         MaterialPageRoute(
                           builder: (_) => KodiSettingsPage(
                             addonName: addon.name,
                             template: report.settings!,
-                            initialValues: await context
-                                .read<AddonProvider>()
-                                .getAddonSettings(addon.id),
+                            initialValues: saved,
                           ),
                         ),
                       );
