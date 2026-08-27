@@ -69,7 +69,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
   Future<void> _setupController(String url) async {
     final controller = WebViewController()
-      ..setJavaScriptMode(JavascriptMode.unrestricted)
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(NavigationDelegate(
         onProgress: (p) {
           if (mounted) setState(() => _loadProgress = p);
@@ -87,11 +87,21 @@ class _BrowserScreenState extends State<BrowserScreen> {
           if (!mounted) return;
           String title = u;
           try {
-            title = await _controller!.runJavascriptReturningResult(
-                    'document.title') as String;
+            final result = await _controller!
+                .runJavaScriptReturningResult('document.title');
+            title = result?.toString() ?? u;
             if (title.startsWith('"')) title = title.substring(1);
             if (title.endsWith('"')) title = title.substring(0, title.length - 1);
           } catch (_) {}
+          if (mounted) {
+            bool canBack = false;
+            try {
+              canBack = await _controller!.canGoBack();
+            } catch (_) {}
+            if (mounted) {
+              setState(() => _canGoBack = canBack);
+            }
+          }
           if (mounted) {
             setState(() {
               _loading = false;
