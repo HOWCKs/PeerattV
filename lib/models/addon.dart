@@ -188,6 +188,7 @@ class Addon {
     String? repoDataDir,
     String? repoChecksumUrl,
     String? sourceUrl,
+    List<String>? zipBases,
   }) {
     return Addon(
       id: id,
@@ -209,7 +210,7 @@ class Addon {
       repoDataDir: repoDataDir ?? this.repoDataDir,
       repoChecksumUrl: repoChecksumUrl ?? this.repoChecksumUrl,
       sourceUrl: sourceUrl ?? this.sourceUrl,
-      zipBases: zipBases,
+      zipBases: zipBases ?? this.zipBases,
     );
   }
 
