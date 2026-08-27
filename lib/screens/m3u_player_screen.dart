@@ -1,14 +1,23 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/m3u_channel.dart';
 import '../models/stream.dart';
+import '../providers/m3u_playlist_provider.dart';
+import '../services/xmltv_epg_service.dart';
 import 'video_player_widget.dart';
 
 /// Player de canais vindos de listas M3U.
 ///
-/// Reutiliza o [VideoPlayerWidget] (chewie) com os headers HTTP da entrada
-/// (#EXTVLCOPT / atributos do EXTINF) e permite navegar entre os canais da
-/// mesma lista/grupo sem sair da tela.
+/// - tela cheia com controles auto-hide;
+/// - painel lateral arrastável (borda esquerda) com canais por categoria e
+///   busca — troca de canal sem sair do player; fecha sozinho após 10s sem
+///   interação (countdown visível no topo do painel);
+/// - banner informativo suspenso (EPG agora/a seguir + progresso) que fecha
+///   sozinho após 5s sem interação;
+/// - EPG XMLTV da playlist carregado sob demanda (botão 📅).
 class M3uPlayerScreen extends StatefulWidget {
   final List<M3uChannel> channels;
   final int initialIndex;
@@ -24,16 +33,49 @@ class M3uPlayerScreen extends StatefulWidget {
 }
 
 class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
+  static const Duration _sideDuration = Duration(seconds: 10);
+  static const Duration _infoDuration = Duration(seconds: 5);
+  static const int _maxChannelsPerCategoryView = 300;
+
   late int _index;
-  late PlayerAspectRatioMode _aspectMode;
+  PlayerAspectRatioMode _aspectMode = PlayerAspectRatioMode.fit16x9;
   String? _error;
   bool _showControls = true;
+
+  // Painel lateral
+  bool _sideOpen = false;
+  bool _sideEverOpened = false;
+  int _sideCountdownKey = 0;
+  String _sideQuery = '';
+
+  // Banner de informações
+  bool _infoVisible = false;
+  int _infoKey = 0;
+
+  // EPG
+  bool _epgLoading = false;
+  ChannelEpg? _currentEpg;
+  final ValueNotifier<_EpgProgress> _epgProgress =
+      ValueNotifier(const _EpgProgress('baixando', null));
+
+  M3uPlaylistProvider get _m3u => context.read<M3uPlaylistProvider>();
 
   @override
   void initState() {
     super.initState();
-    _index = widget.initialIndex.clamp(0, widget.channels.isEmpty ? 0 : widget.channels.length - 1);
-    _aspectMode = PlayerAspectRatioMode.fit16x9;
+    _index = widget.channels.isEmpty
+        ? 0
+        : widget.initialIndex.clamp(0, widget.channels.length - 1);
+    _applyCachedEpg();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showInfo();
+    });
+  }
+
+  @override
+  void dispose() {
+    _epgProgress.dispose();
+    super.dispose();
   }
 
   M3uChannel get _channel => widget.channels[_index];
@@ -45,6 +87,53 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
         userAgent: _channel.userAgent,
       );
 
+  M3uPlaylist? get _playlist => _m3u.playlistById(_channel.playlistId);
+
+  // ---------------------------------------------------------------------------
+  // Banner de informações
+  // ---------------------------------------------------------------------------
+
+  void _showInfo() {
+    if (!mounted) return;
+    setState(() {
+      _infoVisible = true;
+      _infoKey++;
+    });
+  }
+
+  void _hideInfo() {
+    if (!mounted) return;
+    setState(() => _infoVisible = false);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Painel lateral
+  // ---------------------------------------------------------------------------
+
+  void _openSide() {
+    if (!mounted) return;
+    setState(() {
+      _sideOpen = true;
+      _sideEverOpened = true;
+      _sideCountdownKey++;
+      _sideQuery = '';
+    });
+  }
+
+  void _closeSide() {
+    if (!mounted) return;
+    setState(() => _sideOpen = false);
+  }
+
+  void _bumpSideCountdown() {
+    if (!mounted || !_sideOpen) return;
+    setState(() => _sideCountdownKey++);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Navegação
+  // ---------------------------------------------------------------------------
+
   void _switchTo(int newIndex) {
     if (newIndex < 0 || newIndex >= widget.channels.length) return;
     setState(() {
@@ -52,6 +141,8 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
       _error = null;
       _showControls = true;
     });
+    _applyCachedEpg();
+    _showInfo();
   }
 
   void _cycleAspect() {
@@ -61,17 +152,115 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
     });
   }
 
-  void _toggleControls() {
-    setState(() => _showControls = !_showControls);
+  // ---------------------------------------------------------------------------
+  // EPG
+  // ---------------------------------------------------------------------------
+
+  void _applyCachedEpg() {
+    final epg = _m3u.epgFor(_channel.playlistId);
+    setState(() {
+      _currentEpg = epg?.forChannel(
+        tvgId: _channel.tvgId,
+        tvgName: _channel.tvgId,
+        channelName: _channel.name,
+      );
+    });
   }
+
+  Future<void> _loadEpg() async {
+    if (_epgLoading) return;
+    final playlist = _playlist;
+    final epgUrl = playlist?.epgUrl;
+    if (epgUrl == null || epgUrl.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text(
+            'Esta lista não tem EPG configurado. Edite a lista e informe a '
+            'URL do guia (url-tvg).'),
+      ));
+      return;
+    }
+
+    setState(() => _epgLoading = true);
+    _epgProgress.value = const _EpgProgress('baixando', null);
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Carregando guia (EPG)…'),
+        content: SizedBox(
+          width: 220,
+          child: ValueListenableBuilder<_EpgProgress>(
+            valueListenable: _epgProgress,
+            builder: (context, p, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  p.phase == 'parse'
+                      ? 'Processando o guia (pode levar um minuto)…'
+                      : p.fraction == null
+                          ? 'Baixando o guia…'
+                          : 'Baixando o guia… ${(p.fraction! * 100).toStringAsFixed(0)}%',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12.5, color: Colors.white60),
+                ),
+                const SizedBox(height: 12),
+                if (p.fraction != null)
+                  LinearProgressIndicator(value: p.fraction)
+                else
+                  const LinearProgressIndicator(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    try {
+      final service = XmltvEpgService();
+      XmltvEpgResult result;
+      try {
+        result = await service.loadNowNext(epgUrl, onProgress: (p) {
+          _epgProgress.value = _EpgProgress(p.phase, p.fraction);
+        });
+      } finally {
+        service.dispose();
+      }
+      if (!mounted) return;
+      _m3u.setEpg(_channel.playlistId, result);
+      _applyCachedEpg();
+      _showInfo();
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content:
+            Text('Guia carregado: ${result.byChannel.length} canais com programação.'),
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        backgroundColor: const Color(0xFF7A2E2E),
+        content: Text('Falha ao carregar o EPG: $e'),
+      ));
+    } finally {
+      if (mounted) setState(() => _epgLoading = false);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Build
+  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
       body: GestureDetector(
-        onTap: _toggleControls,
         behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _showControls = !_showControls),
+        onHorizontalDragStart: (details) {
+          if (details.localPosition.dx < 40) _openSide();
+        },
         child: Stack(
           children: [
             Center(
@@ -88,6 +277,8 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
             ),
             _topBar(),
             if (_showControls) _bottomBar(),
+            _infoBanner(),
+            _sidePanel(),
           ],
         ),
       ),
@@ -135,10 +326,16 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
                         '${_channel.playlistName}${_channel.group != null ? ' • ${_channel.group}' : ''}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white60, fontSize: 11),
+                        style:
+                            const TextStyle(color: Colors.white60, fontSize: 11),
                       ),
                     ],
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Canais por categoria',
+                  icon: const Icon(Icons.menu_open_rounded, color: Colors.white),
+                  onPressed: _openSide,
                 ),
               ],
             ),
@@ -148,9 +345,154 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // Banner informativo (auto-hide 5s)
+  // ---------------------------------------------------------------------------
+
+  Widget _infoBanner() {
+    final now = DateTime.now();
+    final epg = _currentEpg;
+    final progress = epg?.now?.progress(now);
+
+    return Positioned(
+      left: 12,
+      right: 12,
+      bottom: 100,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        child: _infoVisible
+            ? TweenAnimationBuilder<double>(
+                key: ValueKey('$_infoKey-$_index'),
+                tween: Tween(begin: 0, end: 1),
+                duration: _infoDuration,
+                onEnd: _hideInfo,
+                builder: (context, value, child) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    child!,
+                    const SizedBox(height: 3),
+                    FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: (1 - value).clamp(0.0, 1.0),
+                      child: Container(
+                        height: 2,
+                        color: Colors.white.withOpacity(0.35),
+                      ),
+                    ),
+                  ],
+                ),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.72),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white.withOpacity(0.12)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                                color: Colors.redAccent, shape: BoxShape.circle),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _channel.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                          ),
+                          if (_channel.group != null)
+                            Flexible(
+                              child: Text(
+                                _channel.group!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    color: Colors.white54, fontSize: 11),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (epg?.now != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'Agora: ${epg!.now!.title}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              const TextStyle(color: Colors.white, fontSize: 12.5),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: LinearProgressIndicator(
+                                value: progress,
+                                minHeight: 3,
+                                backgroundColor: Colors.white24,
+                                valueColor: const AlwaysStoppedAnimation(
+                                    Colors.deepPurpleAccent),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              epg.now!.remainingLabel(now) ?? '',
+                              style: const TextStyle(
+                                  color: Colors.white54, fontSize: 10.5),
+                            ),
+                          ],
+                        ),
+                        if (epg.next != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              'A seguir: ${epg.next!.title}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: Colors.white54, fontSize: 11.5),
+                            ),
+                          ),
+                      ] else if (_playlist?.epgUrl != null)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 6),
+                          child: Text(
+                            'Toque em 📅 para carregar o guia de programação.',
+                            style:
+                                TextStyle(color: Colors.white38, fontSize: 11),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              )
+            : const SizedBox.shrink(),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Bottom bar
+  // ---------------------------------------------------------------------------
+
   Widget _bottomBar() {
     final hasPrev = _index > 0;
     final hasNext = _index < widget.channels.length - 1;
+    final playlist = _playlist;
+
     return Positioned(
       bottom: 0,
       left: 0,
@@ -172,7 +514,8 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
               IconButton(
                 tooltip: 'Canal anterior',
                 onPressed: hasPrev ? () => _switchTo(_index - 1) : null,
-                icon: const Icon(Icons.skip_previous_rounded, color: Colors.white, size: 30),
+                icon: const Icon(Icons.skip_previous_rounded,
+                    color: Colors.white, size: 30),
               ),
               Column(
                 mainAxisSize: MainAxisSize.min,
@@ -197,9 +540,35 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
                 ],
               ),
               IconButton(
+                tooltip: 'Informações do canal',
+                onPressed: _showInfo,
+                icon: const Icon(Icons.info_outline_rounded,
+                    color: Colors.white, size: 24),
+              ),
+              IconButton(
+                tooltip: playlist?.epgUrl != null
+                    ? 'Carregar guia (EPG) da lista'
+                    : 'Sem EPG configurado nesta lista',
+                onPressed: _epgLoading ? null : _loadEpg,
+                icon: _epgLoading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        Icons.calendar_month_rounded,
+                        color: playlist?.epgUrl != null
+                            ? Colors.tealAccent
+                            : Colors.white24,
+                        size: 24,
+                      ),
+              ),
+              IconButton(
                 tooltip: 'Próximo canal',
                 onPressed: hasNext ? () => _switchTo(_index + 1) : null,
-                icon: const Icon(Icons.skip_next_rounded, color: Colors.white, size: 30),
+                icon: const Icon(Icons.skip_next_rounded,
+                    color: Colors.white, size: 30),
               ),
             ],
           ),
@@ -208,21 +577,251 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // Painel lateral (auto-close 10s com countdown)
+  // ---------------------------------------------------------------------------
+
+  Widget _sidePanel() {
+    final sideWidth = math.min(MediaQuery.of(context).size.width * 0.82, 340.0);
+    return Positioned(
+      top: 0,
+      bottom: 0,
+      left: 0,
+      width: sideWidth,
+      child: AnimatedSlide(
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        offset: _sideOpen ? Offset.zero : const Offset(-1.2, 0),
+        child: IgnorePointer(
+          ignoring: !_sideOpen,
+          child: _sideEverOpened
+              ? Column(
+                  children: [
+                    if (_sideOpen)
+                      TweenAnimationBuilder<double>(
+                        key: ValueKey(_sideCountdownKey),
+                        tween: Tween(begin: 0, end: 1),
+                        duration: _sideDuration,
+                        onEnd: _closeSide,
+                        builder: (context, value, _) => LinearProgressIndicator(
+                          value: value,
+                          minHeight: 3,
+                          backgroundColor: Colors.white12,
+                          valueColor:
+                              const AlwaysStoppedAnimation(Colors.deepPurpleAccent),
+                        ),
+                      ),
+                    Expanded(
+                      child: Listener(
+                        onPointerDown: (_) => _bumpSideCountdown(),
+                        child: Material(
+                          color: const Color(0xF2101014),
+                          child: SafeArea(
+                            top: false,
+                            child: _sideContent(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : const SizedBox.shrink(),
+        ),
+      ),
+    );
+  }
+
+  Widget _sideContent() {
+    final categories = <String, List<int>>{};
+    for (var i = 0; i < widget.channels.length; i++) {
+      final g = widget.channels[i].group?.isNotEmpty == true
+          ? widget.channels[i].group!
+          : 'Sem categoria';
+      categories.putIfAbsent(g, () => []).add(i);
+    }
+    final sortedCategories = categories.keys.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+    final currentGroup = _channel.group?.isNotEmpty == true
+        ? _channel.group!
+        : 'Sem categoria';
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 8, 0),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Canais',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16),
+                ),
+              ),
+              Text('${widget.channels.length}',
+                  style: const TextStyle(color: Colors.white38, fontSize: 11)),
+              IconButton(
+                tooltip: 'Fechar',
+                icon: const Icon(Icons.close, color: Colors.white54, size: 20),
+                onPressed: _closeSide,
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+          child: TextField(
+            onChanged: (v) => setState(() => _sideQuery = v),
+            style: const TextStyle(fontSize: 13),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search, size: 18),
+              hintText: 'Buscar canal…',
+              isDense: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: _sideQuery.isNotEmpty
+              ? SingleChildScrollView(
+                  child: _sideChannelList(_filteredIndices(), showCategory: true))
+              : ListView.builder(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  itemCount: sortedCategories.length,
+                  itemBuilder: (context, index) {
+                    final category = sortedCategories[index];
+                    final indices = categories[category]!;
+                    return ExpansionTile(
+                      initiallyExpanded: category == currentGroup,
+                      tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+                      childrenPadding: EdgeInsets.zero,
+                      collapsedBackgroundColor: Colors.white.withOpacity(0.03),
+                      backgroundColor: Colors.white.withOpacity(0.05),
+                      iconColor: Colors.deepPurpleAccent,
+                      collapsedIconColor: Colors.white38,
+                      title: Text(
+                        category,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600),
+                      ),
+                      trailing: Text('${indices.length}',
+                          style: const TextStyle(
+                              fontSize: 11, color: Colors.white38)),
+                      children: [
+                        _sideChannelList(indices, showCategory: false),
+                      ],
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  List<int> _filteredIndices() {
+    final q = _sideQuery.toLowerCase();
+    final out = <int>[];
+    for (var i = 0; i < widget.channels.length; i++) {
+      final c = widget.channels[i];
+      if (c.name.toLowerCase().contains(q) ||
+          (c.group?.toLowerCase().contains(q) ?? false)) {
+        out.add(i);
+        if (out.length >= 300) break; // protege a UI em listas gigantes
+      }
+    }
+    return out;
+  }
+
+  Widget _sideChannelList(List<int> indices, {required bool showCategory}) {
+    if (indices.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('Nada encontrado.',
+            style: TextStyle(color: Colors.white38, fontSize: 12)),
+      );
+    }
+    final shown = indices.length > _maxChannelsPerCategoryView
+        ? indices.sublist(0, _maxChannelsPerCategoryView)
+        : indices;
+    final hidden = indices.length - shown.length;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final idx in shown)
+          ListTile(
+            dense: true,
+            selected: idx == _index,
+            selectedTileColor: Colors.deepPurple.withOpacity(0.25),
+            leading: idx == _index
+                ? const Icon(Icons.play_arrow_rounded,
+                    color: Colors.deepPurpleAccent, size: 20)
+                : const Icon(Icons.tv_rounded, color: Colors.white24, size: 18),
+            title: Text(
+              widget.channels[idx].name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: idx == _index ? Colors.deepPurpleAccent : Colors.white,
+              ),
+            ),
+            subtitle: showCategory && widget.channels[idx].group != null
+                ? Text(
+                    widget.channels[idx].group!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10, color: Colors.white38),
+                  )
+                : null,
+            onTap: () {
+              _switchTo(idx);
+              _bumpSideCountdown();
+            },
+          ),
+        if (hidden > 0)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+            child: Text(
+              '… e mais $hidden canais (use a busca acima)',
+              style: const TextStyle(fontSize: 11, color: Colors.white38),
+            ),
+          ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Erro
+  // ---------------------------------------------------------------------------
+
   Widget _errorView() {
     return Padding(
       padding: const EdgeInsets.all(28),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 52),
+          const Icon(Icons.error_outline_rounded,
+              color: Colors.redAccent, size: 52),
           const SizedBox(height: 12),
           const Text(
             'Não foi possível reproduzir este canal',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+            style: TextStyle(
+                color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
           ),
           const SizedBox(height: 6),
           Text(
-            _error ?? 'O stream pode estar offline, protegido por DRM ou o formato não é suportado.',
+            _error ??
+                'O stream pode estar offline, protegido por DRM ou o formato não é suportado.',
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white54, fontSize: 12),
           ),
@@ -251,4 +850,11 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
       ),
     );
   }
+}
+
+class _EpgProgress {
+  final String phase;
+  final double? fraction;
+
+  const _EpgProgress(this.phase, this.fraction);
 }

@@ -22,6 +22,9 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - **HTTP puro liberado** (`usesCleartextTraffic`) — a maioria das listas IPTV usa `http://`, bloqueado por padrão no Android 9+.
   - **User-Agent próprio do app** em toda reprodução (o `Dalvik` padrão do ExoPlayer é recusado por muitos servidores), com override por entrada (`#EXTVLCOPT`/atributos do EXTINF).
   - **Erros traduzidos** para linguagem humana (Source error → canal offline/UA bloqueado/link expirado, 403, 404, timeout, DRM, codec...).
+  - **Painel lateral arrastável durante a reprodução**: abre arrastando da borda esquerda (ou botão ☰) com todos os canais separados por categoria + busca; troca de canal sem sair da tela cheia; fecha sozinho após 10s sem interação, com countdown visível.
+  - **Banner informativo suspenso** abaixo dos controles: canal, grupo, programa atual (com barra de progresso e tempo restante) e próximo — aparece a cada troca de canal e fecha sozinho após 5s.
+  - **EPG XMLTV das listas** (url-tvg): botão 📅 no player baixa o guia (xml/xml.gz, parse em isolate) e mostra agora/a seguir casando por tvg-id ou nome do canal.
   - `video_player` + `chewie` com suporte a headers HTTP (`Referer`, `User-Agent`).
   - **Alternância de Proporção de Tela (Aspect Ratio):** 16:9 (Padrão), 4:3 (Clássico), Preencher (Zoom / Cover), Esticar e Original (Fit).
   - **Fallback Automático de Streams:** Caso o stream principal falhe, o player tenta automaticamente os streams alternativos do canal antes de emitir erro.

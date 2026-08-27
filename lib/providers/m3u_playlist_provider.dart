@@ -13,6 +13,7 @@ import '../models/addon.dart';
 import '../models/m3u_channel.dart';
 import '../models/m3u_playlist.dart';
 import '../services/m3u_service.dart';
+import '../services/xmltv_epg_service.dart';
 
 class M3uPlaylistProvider extends ChangeNotifier {
   static const String _playlistsKey = 'm3u_playlists_json';
@@ -26,6 +27,8 @@ class M3uPlaylistProvider extends ChangeNotifier {
 
   List<M3uPlaylist> _playlists = [];
   final Map<String, List<M3uChannel>> _channelsByPlaylist = {};
+  /// EPG XMLTV em memória por playlist (now/next por canal).
+  final Map<String, XmltvEpgResult> _epgByPlaylist = {};
   final Set<String> _refreshing = {};
   bool _busy = false;
   bool _loaded = false;
@@ -55,6 +58,14 @@ class M3uPlaylistProvider extends ChangeNotifier {
 
   List<M3uChannel> channelsFor(String playlistId) =>
       _channelsByPlaylist[playlistId] ?? const [];
+
+  /// EPG carregado (memória da sessão) para a playlist, se houver.
+  XmltvEpgResult? epgFor(String playlistId) => _epgByPlaylist[playlistId];
+
+  void setEpg(String playlistId, XmltvEpgResult epg) {
+    _epgByPlaylist[playlistId] = epg;
+    notifyListeners();
+  }
 
   /// Canais de todas as listas habilitadas (ordenados por nome).
   List<M3uChannel> get combinedChannels {

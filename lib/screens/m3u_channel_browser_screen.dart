@@ -150,6 +150,14 @@ class _M3uChannelBrowserScreenState extends State<M3uChannelBrowserScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.only(right: 6),
+          child: ActionChip(
+            avatar: const Icon(Icons.category_rounded, size: 16, color: Colors.lightBlueAccent),
+            label: const Text('Categorias ▾', style: TextStyle(fontSize: 11.5)),
+            onPressed: () => _openCategorySheet(context, groups),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
           child: ChoiceChip(
             label: const Text('Todos'),
             selected: _selectedGroup == null,
@@ -177,6 +185,22 @@ class _M3uChannelBrowserScreenState extends State<M3uChannelBrowserScreen> {
           ),
       ],
     );
+  }
+
+  Future<void> _openCategorySheet(
+    BuildContext context,
+    Map<String, int> groups,
+  ) async {
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF1B1B1F),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => _CategorySheet(groups: groups),
+    );
+    if (chosen != null) setState(() => _selectedGroup = chosen);
   }
 
   Widget _buildBody(
@@ -458,6 +482,83 @@ class _ChannelListTile extends StatelessWidget {
         ),
         trailing: const Icon(Icons.play_circle_outline_rounded, color: Colors.lightBlueAccent),
         onTap: onTap,
+      ),
+    );
+  }
+}
+
+
+/// Bottom sheet com TODAS as categorias da(s) lista(s), com busca e contagem.
+class _CategorySheet extends StatefulWidget {
+  final Map<String, int> groups;
+
+  const _CategorySheet({required this.groups});
+
+  @override
+  State<_CategorySheet> createState() => _CategorySheetState();
+}
+
+class _CategorySheetState extends State<_CategorySheet> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = widget.groups.entries
+        .where((e) =>
+            _query.isEmpty ||
+            e.key.toLowerCase().contains(_query.toLowerCase()))
+        .toList()
+      ..sort((a, b) => a.key.toLowerCase().compareTo(b.key.toLowerCase()));
+
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.75,
+        ),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              child: TextField(
+                autofocus: true,
+                onChanged: (v) => setState(() => _query = v),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  hintText: 'Buscar categoria (${widget.groups.length})',
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: entries.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text('Nenhuma categoria encontrada.',
+                          style: TextStyle(color: Colors.white38)),
+                    )
+                  : ListView.builder(
+                      itemCount: entries.length,
+                      itemBuilder: (context, index) {
+                        final e = entries[index];
+                        return ListTile(
+                          dense: true,
+                          title: Text(e.key,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13.5)),
+                          trailing: Text('${e.value}',
+                              style: const TextStyle(
+                                  fontSize: 11, color: Colors.white38)),
+                          onTap: () => Navigator.pop(context, e.key),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
