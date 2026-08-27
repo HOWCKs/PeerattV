@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -11,10 +9,13 @@ import '../providers/browser_provider.dart';
 ///
 /// - barra de endereço com busca (Google/Bing/DuckDuckGo/Startpage);
 /// - **modo privado**: não grava histórico/favoritos e apaga os cookies da
-///   sessão ao fechar (logins não permanecem no aparelho);
+///   sessão ao sair (logins não permanecem no aparelho);
 /// - histórico com exclusão individual/total, favoritos, atalhos recentes;
-/// - modo desktop (ajuda em sites como YouTube/Globoplay);
-/// - vídeos rodam dentro da página (gire o aparelho para tela cheia).
+/// - modo desktop; vídeos rodam dentro da própria página.
+///
+/// Implementação: o [WebViewController] é criado UMA vez no initState
+/// (padrão canônico do webview_flutter) — criar em callbacks async causava
+/// race e tela cinza em alguns aparelhos.
 class BrowserScreen extends StatefulWidget {
   final String? initialUrl;
 
@@ -26,16 +27,19 @@ class BrowserScreen extends StatefulWidget {
 
 class _BrowserScreenState extends State<BrowserScreen> {
   WebViewController? _controller;
+  bool _showHome = true;
   bool _private = false;
   bool _desktopMode = false;
   bool _canGoBack = false;
+  bool _canGoForward = false;
   bool _loading = false;
   int _loadProgress = 0;
   String _currentUrl = '';
   String _currentTitle = '';
+  String? _pageError;
   final TextEditingController _urlController = TextEditingController();
-  final FocusNode _urlFocus = FocusNode();
 
+  static const _startUrl = 'https://www.google.com';
   static const _desktopUa =
       'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) '
       'Chrome/124.0.0.0 Safari/537.36';
@@ -46,11 +50,11 @@ class _BrowserScreenState extends State<BrowserScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await context.read<BrowserProvider>().load();
-      if (!mounted) return;
+    _initController();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<BrowserProvider>().load();
       final initial = widget.initialUrl;
-      if (initial != null && initial.isNotEmpty) {
+      if (initial != null && initial.isNotEmpty && mounted) {
         _navigate(initial);
       }
     });
@@ -58,64 +62,73 @@ class _BrowserScreenState extends State<BrowserScreen> {
 
   @override
   void dispose() {
-    // Modo privado: apaga cookies da sessão ao sair (contas não persistem).
     if (_private) {
       WebViewCookieManager().clearCookies();
     }
     _urlController.dispose();
-    _urlFocus.dispose();
     super.dispose();
   }
 
-  Future<void> _setupController(String url) async {
+  // ---------------------------------------------------------------------------
+  // Controller (criado uma única vez)
+  // ---------------------------------------------------------------------------
+
+  Future<void> _initController() async {
     final controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setNavigationDelegate(NavigationDelegate(
-        onProgress: (p) {
-          if (mounted) setState(() => _loadProgress = p);
-        },
-        onPageStarted: (u) {
-          if (mounted) {
+      ..setBackgroundColor(const Color(0xFFFFFFFF))
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onProgress: (p) {
+            if (mounted) setState(() => _loadProgress = p);
+          },
+          onPageStarted: (u) {
+            if (!mounted) return;
             setState(() {
               _loading = true;
+              _pageError = null;
               _currentUrl = u;
               _urlController.text = u;
             });
-          }
-        },
-        onPageFinished: (u) async {
-          if (!mounted) return;
-          String title = u;
-          try {
-            final result = await _controller!
-                .runJavaScriptReturningResult('document.title');
-            title = result?.toString() ?? u;
-            if (title.startsWith('"')) title = title.substring(1);
-            if (title.endsWith('"')) title = title.substring(0, title.length - 1);
-          } catch (_) {}
-          if (mounted) {
-            bool canBack = false;
+          },
+          onPageFinished: (u) async {
+            String title = u;
             try {
-              canBack = await _controller!.canGoBack();
+              final result = await _controller!
+                  .runJavaScriptReturningResult('document.title');
+              title = result?.toString() ?? u;
+              if (title.startsWith('"')) title = title.substring(1);
+              if (title.endsWith('"')) {
+                title = title.substring(0, title.length - 1);
+              }
             } catch (_) {}
-            if (mounted) {
-              setState(() => _canGoBack = canBack);
-            }
-          }
-          if (mounted) {
+            bool back = false, fwd = false;
+            try {
+              back = await _controller!.canGoBack();
+              fwd = await _controller!.canGoForward();
+            } catch (_) {}
+            if (!mounted) return;
             setState(() {
               _loading = false;
               _currentTitle = title.isEmpty ? u : title;
+              _canGoBack = back;
+              _canGoForward = fwd;
             });
-          }
-          if (mounted) {
             context
                 .read<BrowserProvider>()
                 .recordVisit(u, _currentTitle, private: _private);
-          }
-        },
-        onNavigationRequest: (request) => NavigationDecision.navigate,
-      ));
+          },
+          onWebResourceError: (error) {
+            if (!mounted) return;
+            setState(() {
+              _pageError =
+                  'Não foi possível carregar o site (${error.errorType ?? 'erro'}). '
+                  'Verifique a conexão ou tente outro endereço.';
+              _loading = false;
+            });
+          },
+        ),
+      );
 
     if (controller.platform is AndroidWebViewController) {
       (controller.platform as AndroidWebViewController)
@@ -123,85 +136,120 @@ class _BrowserScreenState extends State<BrowserScreen> {
     }
     await controller.setUserAgent(_desktopMode ? _desktopUa : _mobileUa);
 
+    if (!mounted) return;
     setState(() {
       _controller = controller;
-      _currentUrl = url;
       _loading = true;
-      _urlController.text = url;
     });
-    await controller.loadRequest(Uri.parse(url));
+    await controller.loadRequest(Uri.parse(_startUrl));
   }
 
-  void _navigate(String url) {
-    final target = BrowserProvider.resolveInput(url, context.read<BrowserProvider>().engine);
+  // ---------------------------------------------------------------------------
+  // Navegação
+  // ---------------------------------------------------------------------------
+
+  void _navigate(String input) {
+    final provider = context.read<BrowserProvider>();
+    final target = BrowserProvider.resolveInput(input, provider.engine);
     if (target.isEmpty) return;
-    if (_controller == null) {
-      _setupController(target);
-    } else {
-      setState(() => _currentUrl = target);
-      _controller!.loadRequest(Uri.parse(target));
-    }
+    if (_controller == null) return;
     FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _showHome = false;
+      _loading = true;
+      _currentUrl = target;
+      _urlController.text = target;
+      _pageError = null;
+    });
+    _controller!
+        .loadRequest(Uri.parse(target))
+        .catchError((e) {
+      if (mounted) {
+        setState(() {
+          _pageError = 'Falha ao abrir o endereço: $e';
+          _loading = false;
+        });
+      }
+    });
+  }
+
+  void _goHome() {
+    setState(() => _showHome = true);
   }
 
   void _togglePrivate() {
     setState(() {
       _private = !_private;
-      if (_private) {
-        _info('Modo privado: histórico e cookies não ficam salvos.');
-      } else {
-        WebViewCookieManager().clearCookies();
-        _info('Modo normal: cookies da sessão privada apagados.');
-      }
     });
+    if (_private) {
+      _info('Modo privado: histórico e cookies não ficam salvos.');
+    } else {
+      WebViewCookieManager().clearCookies();
+      _info('Sessão privada encerrada: cookies apagados.');
+    }
+  }
+
+  void _toggleDesktop() {
+    setState(() => _desktopMode = !_desktopMode);
+    _controller
+        ?.setUserAgent(_desktopMode ? _desktopUa : _mobileUa)
+        .then((_) => _controller?.reload());
   }
 
   void _info(String message) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _reloadWithUa() {
-    final controller = _controller;
-    if (controller == null) return;
-    controller.setUserAgent(_desktopMode ? _desktopUa : _mobileUa);
-    controller.reload();
-  }
-
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<BrowserProvider>();
-    final browser = _controller;
+    final controller = _controller;
 
     return Scaffold(
-      appBar: browser == null || _isHome
-          ? AppBar(
-              title: Row(
-                children: [
-                  const Icon(Icons.public_rounded, color: Colors.lightBlueAccent),
-                  const SizedBox(width: 8),
-                  Text(
-                    _private ? 'Navegador • privado' : 'Navegador',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-              actions: [
-                IconButton(
-                  tooltip: _private ? 'Sair do modo privado' : 'Modo privado',
-                  icon: Icon(
-                    _private ? Icons.lock_rounded : Icons.lock_open_rounded,
-                    color: _private ? Colors.tealAccent : Colors.white54,
-                  ),
-                  onPressed: _togglePrivate,
+      backgroundColor: Colors.black,
+      appBar: _appBar(provider, controller),
+      body: controller == null
+          ? const Center(child: CircularProgressIndicator())
+          : _showHome
+              ? _buildHome(provider)
+              : Column(
+                  children: [
+                    if (_loading && _loadProgress < 100)
+                      LinearProgressIndicator(
+                        value: _loadProgress / 100,
+                        minHeight: 2,
+                        backgroundColor: Colors.transparent,
+                      ),
+                    Expanded(
+                      child: _pageError != null
+                          ? _errorView()
+                          : WebViewWidget(controller: controller),
+                    ),
+                    _bottomNav(controller),
+                  ],
                 ),
-              ],
-            )
-          : AppBar(
-              toolbarHeight: 60,
-              titleSpacing: 0,
-              title: TextField(
+    );
+  }
+
+  PreferredSizeWidget _appBar(
+      BrowserProvider provider, WebViewController? controller) {
+    final inPage = controller != null && !_showHome;
+    return AppBar(
+      toolbarHeight: 60,
+      titleSpacing: 8,
+      title: Row(
+        children: [
+          if (!inPage) ...[
+            const Icon(Icons.public_rounded, color: Colors.lightBlueAccent),
+            const SizedBox(width: 8),
+            Text(
+              _private ? 'Navegador • privado' : 'Navegador',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+            ),
+          ] else ...[
+            Expanded(
+              child: TextField(
                 controller: _urlController,
-                focusNode: _urlFocus,
                 style: const TextStyle(fontSize: 13, color: Colors.white),
                 decoration: InputDecoration(
                   isDense: true,
@@ -209,28 +257,21 @@ class _BrowserScreenState extends State<BrowserScreen> {
                   fillColor: Colors.white.withOpacity(0.06),
                   prefixIcon: Icon(
                     _private ? Icons.lock_rounded : Icons.public_rounded,
-                    size: 16,
+                    size: 15,
                     color: _private ? Colors.tealAccent : Colors.white38,
                   ),
-                  suffixIcon: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (_loading)
-                        const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                      else
-                        IconButton(
+                  suffixIcon: _loading
+                      ? const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2)),
+                        )
+                      : IconButton(
                           icon: const Icon(Icons.refresh, size: 18),
-                          onPressed: () => browser.reload(),
+                          onPressed: () => controller?.reload(),
                         ),
-                      IconButton(
-                        icon: const Icon(Icons.close, size: 16),
-                        onPressed: () => _navigate(provider.engine.searchUrl('')),
-                      ),
-                    ],
-                  ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
                     borderSide: BorderSide.none,
@@ -239,93 +280,86 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 ),
                 onSubmitted: _navigate,
               ),
-              actions: [
-                PopupMenuButton<String>(
-                  tooltip: 'Opções',
-                  color: const Color(0xFF2A2A2A),
-                  onSelected: (action) {
-                    switch (action) {
-                      case 'desktop':
-                        setState(() => _desktopMode = !_desktopMode);
-                        _reloadWithUa();
-                        break;
-                      case 'favorite':
-                        provider.addFavorite(_currentUrl, _currentTitle);
-                        _info('Adicionado aos favoritos.');
-                        break;
-                      case 'history':
-                        _openHistorySheet(context);
-                        break;
-                      case 'home':
-                        setState(() => _controller = null);
-                        break;
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: 'desktop',
-                      child: Row(children: [
-                        Icon(_desktopMode ? Icons.check_box : Icons.check_box_outline_blank,
-                            size: 18, color: Colors.white54),
-                        const SizedBox(width: 8),
-                        const Text('Modo desktop'),
-                      ]),
-                    ),
-                    const PopupMenuItem(
-                      value: 'favorite',
-                      child: Row(children: [
-                        Icon(Icons.star_border_rounded, size: 18),
-                        SizedBox(width: 8),
-                        Text('Favoritar site'),
-                      ]),
-                    ),
-                    const PopupMenuItem(
-                      value: 'history',
-                      child: Row(children: [
-                        Icon(Icons.history_rounded, size: 18),
-                        SizedBox(width: 8),
-                        Text('Histórico e favoritos'),
-                      ]),
-                    ),
-                    const PopupMenuItem(
-                      value: 'home',
-                      child: Row(children: [
-                        Icon(Icons.home_rounded, size: 18),
-                        SizedBox(width: 8),
-                        Text('Página inicial'),
-                      ]),
-                    ),
-                  ],
-                ),
-              ],
-              bottom: _loading && _loadProgress < 100
-                  ? PreferredSize(
-                      preferredSize: const Size.fromHeight(2),
-                      child: LinearProgressIndicator(
-                        value: _loadProgress / 100,
-                        minHeight: 2,
-                        backgroundColor: Colors.transparent,
-                      ),
-                    )
-                  : null,
             ),
-      body: _isHome
-          ? _buildHome(provider)
-          : SafeArea(
-              child: Column(
-                children: [
-                  Expanded(child: WebViewWidget(controller: browser!)),
-                  _bottomNav(browser),
-                ],
+          ],
+        ],
+      ),
+      actions: [
+        IconButton(
+          tooltip: _private ? 'Sair do modo privado' : 'Modo privado',
+          icon: Icon(
+            _private ? Icons.lock_rounded : Icons.lock_open_rounded,
+            color: _private ? Colors.tealAccent : Colors.white54,
+          ),
+          onPressed: _togglePrivate,
+        ),
+        if (inPage)
+          PopupMenuButton<String>(
+            tooltip: 'Opções',
+            color: const Color(0xFF2A2A2A),
+            onSelected: (action) {
+              switch (action) {
+                case 'desktop':
+                  _toggleDesktop();
+                  break;
+                case 'favorite':
+                  provider.addFavorite(_currentUrl, _currentTitle);
+                  _info('Adicionado aos favoritos.');
+                  break;
+                case 'history':
+                  _openHistorySheet(context);
+                  break;
+                case 'home':
+                  _goHome();
+                  break;
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'desktop',
+                child: Row(children: [
+                  Icon(
+                      _desktopMode
+                          ? Icons.check_box
+                          : Icons.check_box_outline_blank,
+                      size: 18,
+                      color: Colors.white54),
+                  const SizedBox(width: 8),
+                  const Text('Modo desktop'),
+                ]),
               ),
-            ),
+              const PopupMenuItem(
+                value: 'favorite',
+                child: Row(children: [
+                  Icon(Icons.star_border_rounded, size: 18),
+                  SizedBox(width: 8),
+                  Text('Favoritar site'),
+                ]),
+              ),
+              const PopupMenuItem(
+                value: 'history',
+                child: Row(children: [
+                  Icon(Icons.history_rounded, size: 18),
+                  SizedBox(width: 8),
+                  Text('Histórico e favoritos'),
+                ]),
+              ),
+              const PopupMenuItem(
+                value: 'home',
+                child: Row(children: [
+                  Icon(Icons.home_rounded, size: 18),
+                  SizedBox(width: 8),
+                  Text('Página inicial'),
+                ]),
+              ),
+            ],
+          ),
+      ],
     );
   }
 
-  bool get _isHome => _controller == null;
-
   // ---------------------------------------------------------------------------
-  // Página inicial do navegador
+  // Página inicial
   // ---------------------------------------------------------------------------
 
   Widget _buildHome(BrowserProvider provider) {
@@ -336,12 +370,10 @@ class _BrowserScreenState extends State<BrowserScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Busca
           Row(
             children: [
               Expanded(
                 child: TextField(
-                  controller: _urlController,
                   decoration: InputDecoration(
                     hintText: 'Pesquisar ou digitar endereço…',
                     prefixIcon: const Icon(Icons.search_rounded, size: 20),
@@ -382,7 +414,9 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 color: _private ? Colors.tealAccent : Colors.white38,
               ),
               label: Text(
-                _private ? 'Modo privado ativo — nada fica salvo' : 'Ativar modo privado',
+                _private
+                    ? 'Modo privado ativo — nada fica salvo'
+                    : 'Ativar modo privado',
                 style: TextStyle(
                   fontSize: 11.5,
                   color: _private ? Colors.tealAccent : Colors.white38,
@@ -391,8 +425,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
             ),
           ),
           const SizedBox(height: 10),
-
-          // Atalhos de serviços de streaming
           const Text('Serviços de streaming',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
           const SizedBox(height: 8),
@@ -404,47 +436,55 @@ class _BrowserScreenState extends State<BrowserScreen> {
             ],
           ),
           const SizedBox(height: 18),
-
-          // Favoritos
           if (favs.isNotEmpty) ...[
             Row(
               children: [
-                const Icon(Icons.star_rounded, size: 16, color: Colors.amberAccent),
+                const Icon(Icons.star_rounded,
+                    size: 16, color: Colors.amberAccent),
                 const SizedBox(width: 6),
-                const Text('Favoritos', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                const Text('Favoritos',
+                    style:
+                        TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                 const Spacer(),
                 TextButton(
                   onPressed: () => _openHistorySheet(context, initialTab: 1),
-                  child: const Text('Gerenciar', style: TextStyle(fontSize: 11)),
+                  child:
+                      const Text('Gerenciar', style: TextStyle(fontSize: 11)),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
             ...[
               for (final f in favs)
                 ListTile(
                   dense: true,
-                  leading: const Icon(Icons.star_border_rounded, color: Colors.amberAccent, size: 20),
-                  title: Text(f.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  leading: const Icon(Icons.star_border_rounded,
+                      color: Colors.amberAccent, size: 20),
+                  title: Text(f.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 13)),
-                  subtitle: Text(f.host, style: const TextStyle(fontSize: 10.5, color: Colors.white38)),
+                  subtitle: Text(f.host,
+                      style:
+                          const TextStyle(fontSize: 10.5, color: Colors.white38)),
                   trailing: IconButton(
-                    icon: const Icon(Icons.close, size: 16, color: Colors.white24),
+                    icon: const Icon(Icons.close,
+                        size: 16, color: Colors.white24),
                     onPressed: () => provider.removeFavorite(f.url),
                   ),
                   onTap: () => _navigate(f.url),
                 ),
             ],
           ],
-
-          // Recentes
           if (recents.isNotEmpty) ...[
             const SizedBox(height: 8),
             Row(
               children: [
-                const Icon(Icons.history_rounded, size: 16, color: Colors.white38),
+                const Icon(Icons.history_rounded,
+                    size: 16, color: Colors.white38),
                 const SizedBox(width: 6),
-                const Text('Recentes', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                const Text('Recentes',
+                    style:
+                        TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                 const Spacer(),
                 TextButton(
                   onPressed: () => provider.clearHistory(),
@@ -459,7 +499,8 @@ class _BrowserScreenState extends State<BrowserScreen> {
               children: [
                 for (final r in recents)
                   ActionChip(
-                    avatar: const Icon(Icons.public, size: 14, color: Colors.white38),
+                    avatar: const Icon(Icons.public,
+                        size: 14, color: Colors.white38),
                     label: Text(r.host, style: const TextStyle(fontSize: 11)),
                     onPressed: () => _navigate(r.url),
                   ),
@@ -489,8 +530,35 @@ class _BrowserScreenState extends State<BrowserScreen> {
     );
   }
 
+  Widget _errorView() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.wifi_off_rounded,
+                size: 52, color: Colors.white24),
+            const SizedBox(height: 12),
+            Text(
+              _pageError ?? 'Não foi possível carregar a página.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white54, fontSize: 13),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              icon: const Icon(Icons.refresh),
+              label: const Text('Recarregar'),
+              onPressed: () => _controller?.reload(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // ---------------------------------------------------------------------------
-  // Navegação inferior (webview)
+  // Navegação inferior
   // ---------------------------------------------------------------------------
 
   Widget _bottomNav(WebViewController controller) {
@@ -508,18 +576,21 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 color: _canGoBack ? Colors.white : Colors.white24),
             onPressed: _canGoBack
                 ? () async {
-                    if (await controller.canGoBack()) {
-                      await controller.goBack();
-                    }
+                    if (await controller.canGoBack()) await controller.goBack();
                   }
                 : null,
           ),
           IconButton(
             tooltip: 'Avançar',
-            icon: const Icon(Icons.arrow_forward_rounded, color: Colors.white54),
-            onPressed: () async {
-              if (await controller.canGoForward()) await controller.goForward();
-            },
+            icon: Icon(Icons.arrow_forward_rounded,
+                color: _canGoForward ? Colors.white : Colors.white24),
+            onPressed: _canGoForward
+                ? () async {
+                    if (await controller.canGoForward()) {
+                      await controller.goForward();
+                    }
+                  }
+                : null,
           ),
           IconButton(
             tooltip: 'Favoritar',
@@ -530,19 +601,22 @@ class _BrowserScreenState extends State<BrowserScreen> {
               color: Colors.amberAccent,
             ),
             onPressed: () {
-              context.read<BrowserProvider>().addFavorite(_currentUrl, _currentTitle);
+              context
+                  .read<BrowserProvider>()
+                  .addFavorite(_currentUrl, _currentTitle);
               _info('Adicionado aos favoritos.');
             },
           ),
           IconButton(
             tooltip: 'Histórico',
-            icon: const Icon(Icons.history_rounded, color: Colors.white70),
+            icon:
+                const Icon(Icons.history_rounded, color: Colors.white70),
             onPressed: () => _openHistorySheet(context),
           ),
           IconButton(
             tooltip: 'Página inicial',
             icon: const Icon(Icons.home_rounded, color: Colors.white70),
-            onPressed: () => setState(() => _controller = null),
+            onPressed: _goHome,
           ),
         ],
       ),
@@ -580,18 +654,19 @@ class _BrowserScreenState extends State<BrowserScreen> {
                 Expanded(
                   child: TabBarView(
                     children: [
-                      // Histórico
                       AnimatedBuilder(
                         animation: provider,
                         builder: (context, _) => Column(
                           children: [
                             Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
                               child: Row(
                                 children: [
                                   Text('${provider.history.length} visitas',
                                       style: const TextStyle(
-                                          fontSize: 11, color: Colors.white38)),
+                                          fontSize: 11,
+                                          color: Colors.white38)),
                                   const Spacer(),
                                   TextButton(
                                     onPressed: () {
@@ -619,22 +694,25 @@ class _BrowserScreenState extends State<BrowserScreen> {
                                         final v = provider.history[index];
                                         return ListTile(
                                           dense: true,
-                                          leading: const Icon(Icons.public_rounded,
-                                              size: 18, color: Colors.white24),
+                                          leading: const Icon(
+                                              Icons.public_rounded,
+                                              size: 18,
+                                              color: Colors.white24),
                                           title: Text(v.title,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style:
-                                                  const TextStyle(fontSize: 13)),
+                                              style: const TextStyle(
+                                                  fontSize: 13)),
                                           subtitle: Text(v.host,
                                               style: const TextStyle(
                                                   fontSize: 10.5,
                                                   color: Colors.white38)),
                                           trailing: IconButton(
                                             icon: const Icon(Icons.close,
-                                                size: 15, color: Colors.white24),
-                                            onPressed: () =>
-                                                provider.removeHistoryEntry(v.url),
+                                                size: 15,
+                                                color: Colors.white24),
+                                            onPressed: () => provider
+                                                .removeHistoryEntry(v.url),
                                           ),
                                           onTap: () {
                                             Navigator.pop(ctx);
@@ -647,48 +725,45 @@ class _BrowserScreenState extends State<BrowserScreen> {
                           ],
                         ),
                       ),
-                      // Favoritos
                       AnimatedBuilder(
                         animation: provider,
-                        builder: (context, _) =>
-                            provider.favorites.isEmpty
-                                ? const Center(
-                                    child: Text('Sem favoritos.',
-                                        style: TextStyle(color: Colors.white38)))
-                                : ListView.builder(
-                                    itemCount: provider.favorites.length,
-                                    itemBuilder: (context, index) {
-                                      final f = provider.favorites[index];
-                                      return ListTile(
-                                        dense: true,
-                                        leading: const Icon(
-                                            Icons.star_rounded,
-                                            size: 18,
-                                            color: Colors.amberAccent),
-                                        title: Text(f.title,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style:
-                                                const TextStyle(fontSize: 13)),
-                                        subtitle: Text(f.url,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                                fontSize: 10.5,
-                                                color: Colors.white38)),
-                                        trailing: IconButton(
-                                          icon: const Icon(Icons.delete_outline,
-                                              size: 17, color: Colors.white24),
-                                          onPressed: () =>
-                                              provider.removeFavorite(f.url),
-                                        ),
-                                        onTap: () {
-                                          Navigator.pop(ctx);
-                                          _navigate(f.url);
-                                        },
-                                      );
+                        builder: (context, _) => provider.favorites.isEmpty
+                            ? const Center(
+                                child: Text('Sem favoritos.',
+                                    style:
+                                        TextStyle(color: Colors.white38)))
+                            : ListView.builder(
+                                itemCount: provider.favorites.length,
+                                itemBuilder: (context, index) {
+                                  final f = provider.favorites[index];
+                                  return ListTile(
+                                    dense: true,
+                                    leading: const Icon(Icons.star_rounded,
+                                        size: 18,
+                                        color: Colors.amberAccent),
+                                    title: Text(f.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 13)),
+                                    subtitle: Text(f.url,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            fontSize: 10.5,
+                                            color: Colors.white38)),
+                                    trailing: IconButton(
+                                      icon: const Icon(Icons.delete_outline,
+                                          size: 17, color: Colors.white24),
+                                      onPressed: () =>
+                                          provider.removeFavorite(f.url),
+                                    ),
+                                    onTap: () {
+                                      Navigator.pop(ctx);
+                                      _navigate(f.url);
                                     },
-                                  ),
+                                  );
+                                },
+                              ),
                       ),
                     ],
                   ),
