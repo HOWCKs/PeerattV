@@ -515,19 +515,24 @@ class StaggerIn extends StatefulWidget {
 
 class _StaggerInState extends State<StaggerIn>
     with SingleTickerProviderStateMixin {
+  // Sem timers externos: o stagger é feito via Interval na curva, o que
+  // mantém o teste de widget livre de "pending timers".
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 380),
+    duration: const Duration(milliseconds: 700),
   );
-  late final Animation<double> _fade = CurvedAnimation(
-      parent: _controller, curve: Curves.easeOutCubic);
+  late final Animation<double> _fade;
 
   @override
   void initState() {
     super.initState();
-    Future.delayed(Duration(milliseconds: 60 + widget.index * 40), () {
-      if (mounted) _controller.forward();
-    });
+    final begin = (widget.index * 0.05).clamp(0.0, 0.6);
+    final end = (begin + 0.4).clamp(0.0, 1.0);
+    _fade = CurvedAnimation(
+      parent: _controller,
+      curve: Interval(begin, end, curve: Curves.easeOutCubic),
+    );
+    _controller.forward();
   }
 
   @override
