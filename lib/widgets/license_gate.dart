@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/license_provider.dart';
-import 'activation_screen.dart';
+import '../screens/activation_screen.dart';
 
 class LicenseGate extends StatefulWidget {
   final Widget child;

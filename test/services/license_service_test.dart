@@ -82,13 +82,12 @@ void main() {
 
     test('código adulterado não valida', () {
       const device = 'device-x';
-      var code = LicenseService.generateCode(device, 30);
-      // troca o último caractere
-      final last = code.codeUnitAt(code.length - 1);
-      final swapped = String.fromCharCode(
-          last == 'Z' ? 'A'.codeUnitAt(0) : last + 1);
-      code = code.substring(0, code.length - 1) + swapped;
-      expect(LicenseService.verifyCode(code, device), isNull);
+      final valid = LicenseService.generateCode(device, 30);
+      final broken = valid.endsWith('9')
+          ? '${valid.substring(0, valid.length - 1)}8'
+          : '${valid.substring(0, valid.length - 1)}9';
+      expect(broken, isNot(valid));
+      expect(LicenseService.verifyCode(broken, device), isNull);
     });
 
     test('normalizeCode aceita com/sem traços e minúsculas', () {
