@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/m3u_channel.dart';
+import '../models/m3u_playlist.dart';
 import '../models/stream.dart';
 import '../providers/m3u_playlist_provider.dart';
 import '../services/xmltv_epg_service.dart';
