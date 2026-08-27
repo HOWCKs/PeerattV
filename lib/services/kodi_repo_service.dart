@@ -239,17 +239,44 @@ class KodiRepoService {
           : uri?.host ?? 'Repositório Kodi';
     }
 
-    // Propaga o datadir do repositório pai para todos os add-ons (layout de
-    // mirror Kodi: {datadir}{id}/{id}-{version}.zip) — usado pelo analisador
-    // de conteúdo para baixar o zip do add-on.
-    final parentDatadir =
-        addons.map((a) => a.repoDataDir).firstWhere((d) => d != null, orElse: () => null);
-    if (parentDatadir != null) {
-      for (var i = 0; i < addons.length; i++) {
-        if (addons[i].repoDataDir == null) {
-          addons[i] = addons[i].copyWith(repoDataDir: parentDatadir);
-        }
+    // Bases para localizar os zips, por prioridade:
+    // 1) datadir AUTO-REFERENTE (repository.* cujo info é o próprio
+    //    addons.xml que estamos lendo — ex.: Brazuca);
+    // 2) o próprio diretório do addons.xml (ex.: Vikings — os zips ficam em
+    //    {dir}{id}/{id}-{version}.zip);
+    // 3) o primeiro datadir qualquer (repositórios externos misturados).
+    // Meta-repositórios misturam tudo: o analisador tenta as bases em ordem.
+    String? selfDatadir;
+    final xmlDirNormalized = baseDir.endsWith('/') ? baseDir : '$baseDir/';
+    final seenBases = <String>{};
+    final zipBases = <String>[];
+    void addBase(String? b) {
+      if (b == null || b.isEmpty) return;
+      final norm = b.endsWith('/') ? b : '$b/';
+      if (seenBases.add(norm)) zipBases.add(norm);
+    }
+
+    for (final a in addons) {
+      final info = a.repoInfoUrl?.trim();
+      if (info == null || a.repoDataDir == null) continue;
+      final infoNorm = info.endsWith('/') ? info : '$info/';
+      if (infoNorm.toLowerCase() == xmlUrl.toLowerCase() ||
+          infoNorm.toLowerCase() == xmlDirNormalized.toLowerCase()) {
+        selfDatadir ??= a.repoDataDir;
       }
+    }
+    addBase(selfDatadir);
+    addBase(xmlDirNormalized);
+    for (final a in addons) {
+      if (zipBases.length >= 3) break;
+      addBase(a.repoDataDir);
+    }
+
+    for (var i = 0; i < addons.length; i++) {
+      addons[i] = addons[i].copyWith(
+        repoDataDir: addons[i].repoDataDir ?? zipBases.first,
+        zipBases: zipBases,
+      );
     }
 
     return KodiRepoParseResult(
@@ -258,6 +285,36 @@ class KodiRepoService {
       repoAuthor: repoAuthor,
       repoVersion: repoVersion,
     );
+  }
+
+  /// Todas as URLs candidatas para o zip do add-on: bases (prioridade) ×
+  /// layouts (subpasta `{id}/{id}-{v}.zip` e plano `{id}-{v}.zip`) ×
+  /// variantes de versão (com/sem sufixo '+').
+  static List<String> zipUrlCandidatesFor(Addon addon) {
+    final bases = <String>[];
+    final seen = <String>{};
+    for (final b in [...addon.zipBases, if (addon.repoDataDir != null) addon.repoDataDir!]) {
+      if (b.isEmpty) continue;
+      final norm = b.endsWith('/') ? b : '$b/';
+      if (seen.add(norm)) bases.add(norm);
+    }
+
+    final versions = <String>[
+      if (addon.version != null && addon.version!.isNotEmpty) addon.version!,
+      if (addon.version != null && addon.version!.contains('+'))
+        addon.version!.split('+').first,
+    ];
+
+    final urls = <String>[];
+    for (final base in bases) {
+      for (final v in versions) {
+        urls.add('$base${addon.id}/${addon.id}-$v.zip');
+      }
+      for (final v in versions) {
+        urls.add('$base${addon.id}-$v.zip');
+      }
+    }
+    return urls;
   }
 
   /// URL do zip do add-on no mirror (layout Kodi:

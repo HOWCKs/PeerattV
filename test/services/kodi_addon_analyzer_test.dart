@@ -120,19 +120,35 @@ void main() {
       expect(report.error, isNotNull);
     });
 
-    test('análise do fixture real do parser: plugin herda datadir do repo pai',
-        () {
+    test('análise do fixture real do parser: bases de zip priorizadas', () {
       final fixture =
           File('test/fixtures/kodi_addons_sample.xml').readAsStringSync();
       final parsed =
           KodiRepoService.parseAddonsXml(fixture, xmlUrl: 'https://exemplo.com/fonte/matrix/addons.xml');
       final plugin =
           parsed.addons.firstWhere((a) => a.id == 'plugin.video.demo');
+      // Sem datadir auto-referente: base 1 = primeiro datadir (repo pai),
+      // base 2 = diretório do próprio addons.xml.
       expect(plugin.repoDataDir, 'https://exemplo.com/repo/matrix/');
+      expect(plugin.zipBases.first, 'https://exemplo.com/repo/matrix/');
+      expect(plugin.zipBases, contains('https://exemplo.com/fonte/matrix/'));
       expect(
         KodiRepoService.zipUrlFor(plugin),
         'https://exemplo.com/repo/matrix/plugin.video.demo/plugin.video.demo-4.0.0+nexus.1.zip',
       );
+    });
+
+    test('zipUrlCandidatesFor gera subpasta e plano nas bases em ordem', () {
+      final addon = _addon();
+      final urls = KodiRepoService.zipUrlCandidatesFor(addon);
+      expect(urls.first,
+          'https://exemplo.com/repo/Plugins/plugin.video.demo/plugin.video.demo-2.1.4.zip');
+      expect(urls, contains(
+          'https://exemplo.com/repo/Plugins/plugin.video.demo/plugin.video.demo-2.1.4.zip'));
+      expect(urls, contains('https://exemplo.com/repo/Plugins/plugin.video.demo-2.1.4.zip'));
+      // variante sem '+'
+      expect(urls, contains(
+          'https://exemplo.com/repo/Plugins/plugin.video.demo/plugin.video.demo-2.1.4.zip'));
     });
   });
 }

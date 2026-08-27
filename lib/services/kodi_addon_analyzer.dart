@@ -65,19 +65,7 @@ class KodiAddonAnalyzer {
 
   /// Baixa e analisa o zip do add-on.
   Future<KodiContentReport> analyze(Addon addon) async {
-    final versions = <String?>[
-      addon.version,
-      if (addon.version != null && addon.version!.contains('+'))
-        addon.version!.split('+').first,
-    ].whereType<String>().toSet().toList();
-
-    final candidates = <String>[];
-    for (final v in versions) {
-      final url = KodiRepoService.zipUrlFor(
-        addon.copyWith(version: v),
-      );
-      if (url != null) candidates.add(url);
-    }
+    final candidates = KodiRepoService.zipUrlCandidatesFor(addon);
     if (candidates.isEmpty) {
       return KodiContentReport(
         addonId: addon.id,
@@ -92,17 +80,20 @@ class KodiAddonAnalyzer {
       );
     }
 
-    for (final url in candidates) {
+    final tried = <String>[];
+    for (final url in candidates.take(16)) {
       try {
         final response =
             await _client.get(Uri.parse(url)).timeout(_timeout);
         if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
           return analyzeBytes(response.bodyBytes, addon, zipUrl: url);
         }
+        tried.add('${response.statusCode} $url');
       } catch (_) {
-        // tenta a próxima variante de versão
+        tried.add(url);
       }
     }
+    final sample = tried.take(3).join(' | ');
     return KodiContentReport(
       addonId: addon.id,
       version: addon.version,
@@ -112,7 +103,8 @@ class KodiAddonAnalyzer {
       sourceSites: const [],
       layersDecoded: 0,
       filesScanned: 0,
-      error: 'Não foi possível baixar o zip do add-on no repositório.',
+      error: 'O repositório não respondeu com o zip do add-on '
+          '(testei ${tried.length} endereços). Ex.: $sample',
     );
   }
 

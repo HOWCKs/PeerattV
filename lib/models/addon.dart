@@ -146,6 +146,10 @@ class Addon {
   final String? repoChecksumUrl;
   /// Site do autor (`<source>` do metadata Kodi).
   final String? sourceUrl;
+  /// Bases candidatas para localizar o zip do add-on (layout de mirror
+  /// Kodi), em ordem de prioridade — meta-repositórios (ex.: Vikings)
+  /// misturam zips próprios e de repositórios externos.
+  final List<String> zipBases;
 
   Addon({
     required this.id,
@@ -167,7 +171,9 @@ class Addon {
     this.repoDataDir,
     this.repoChecksumUrl,
     this.sourceUrl,
-  }) : dependencies = dependencies ?? const [];
+    List<String>? zipBases,
+  })  : dependencies = dependencies ?? const [],
+        zipBases = zipBases ?? const [];
 
   Addon copyWith({
     String? name,
@@ -203,6 +209,7 @@ class Addon {
       repoDataDir: repoDataDir ?? this.repoDataDir,
       repoChecksumUrl: repoChecksumUrl ?? this.repoChecksumUrl,
       sourceUrl: sourceUrl ?? this.sourceUrl,
+      zipBases: zipBases,
     );
   }
 
@@ -226,6 +233,7 @@ class Addon {
         'repo_data_dir': repoDataDir,
         'repo_checksum_url': repoChecksumUrl,
         'source_url': sourceUrl,
+        'zip_bases': zipBases,
       };
 
   factory Addon.fromJson(Map<String, dynamic> json) {
@@ -250,6 +258,8 @@ class Addon {
       repoDataDir: json['repo_data_dir'] as String?,
       repoChecksumUrl: json['repo_checksum_url'] as String?,
       sourceUrl: json['source_url'] as String?,
+      zipBases:
+          (json['zip_bases'] as List?)?.map((e) => e.toString()).toList(),
     );
   }
 
