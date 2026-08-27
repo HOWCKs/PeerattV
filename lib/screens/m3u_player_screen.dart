@@ -34,8 +34,7 @@ class M3uPlayerScreen extends StatefulWidget {
 }
 
 class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
-  static const Duration _sideDuration = Duration(seconds: 10);
-  static const Duration _infoDuration = Duration(seconds: 5);
+  static const Duration _infoDuration = Duration(seconds: 8);
   static const int _maxChannelsPerCategoryView = 300;
 
   late int _index;
@@ -43,14 +42,16 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
   String? _error;
   bool _showControls = true;
 
-  // Painel lateral
+  // Painel lateral: abre por arrasto da borda esquerda ou botão ☰;
+  // fecha APENAS com X, arrastando para a esquerda ou tocando fora.
   bool _sideOpen = false;
   bool _sideEverOpened = false;
-  int _sideCountdownKey = 0;
   String _sideQuery = '';
 
-  // Banner de informações
+  // Banner de informações: com EPG fica visível (X para dispensar);
+  // sem EPG, auto-hide.
   bool _infoVisible = false;
+  bool _infoDismissedByUser = false;
   int _infoKey = 0;
 
   // EPG
@@ -107,6 +108,14 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
     setState(() => _infoVisible = false);
   }
 
+  void _dismissInfo() {
+    if (!mounted) return;
+    setState(() {
+      _infoVisible = false;
+      _infoDismissedByUser = true;
+    });
+  }
+
   // ---------------------------------------------------------------------------
   // Painel lateral
   // ---------------------------------------------------------------------------
@@ -116,7 +125,6 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
     setState(() {
       _sideOpen = true;
       _sideEverOpened = true;
-      _sideCountdownKey++;
       _sideQuery = '';
     });
   }
@@ -124,11 +132,6 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
   void _closeSide() {
     if (!mounted) return;
     setState(() => _sideOpen = false);
-  }
-
-  void _bumpSideCountdown() {
-    if (!mounted || !_sideOpen) return;
-    setState(() => _sideCountdownKey++);
   }
 
   // ---------------------------------------------------------------------------
@@ -143,6 +146,7 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
       _showControls = true;
     });
     _applyCachedEpg();
+    _infoDismissedByUser = false;
     _showInfo();
   }
 
@@ -279,6 +283,7 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
             _topBar(),
             if (_showControls) _bottomBar(),
             _infoBanner(),
+            _sideScrim(),
             _sidePanel(),
           ],
         ),
@@ -354,6 +359,9 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
     final now = DateTime.now();
     final epg = _currentEpg;
     final progress = epg?.now?.progress(now);
+    // Com EPG carregado o banner fica fixo (dispensa com X);
+    // sem EPG, some sozinho após alguns segundos.
+    final autoHide = !_infoDismissedByUser && epg?.now == null;
 
     return Positioned(
       left: 12,
@@ -363,28 +371,30 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
         duration: const Duration(milliseconds: 220),
         child: _infoVisible
             ? TweenAnimationBuilder<double>(
-                key: ValueKey('$_infoKey-$_index'),
-                tween: Tween(begin: 0, end: 1),
+                key: ValueKey('$_infoKey-$_index-$autoHide'),
+                tween: Tween(begin: autoHide ? 0 : 1, end: autoHide ? 1 : 1),
                 duration: _infoDuration,
-                onEnd: _hideInfo,
+                onEnd: autoHide ? _hideInfo : null,
                 builder: (context, value, child) => Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     child!,
-                    const SizedBox(height: 3),
-                    FractionallySizedBox(
-                      alignment: Alignment.centerLeft,
-                      widthFactor: (1 - value).clamp(0.0, 1.0),
-                      child: Container(
-                        height: 2,
-                        color: Colors.white.withOpacity(0.35),
+                    if (autoHide) ...[
+                      const SizedBox(height: 3),
+                      FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: (1 - value).clamp(0.0, 1.0),
+                        child: Container(
+                          height: 2,
+                          color: Colors.white.withOpacity(0.35),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
                 child: Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 6, 10),
                   decoration: BoxDecoration(
                     color: Colors.black.withOpacity(0.72),
                     borderRadius: BorderRadius.circular(12),
@@ -425,6 +435,15 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
                                     color: Colors.white54, fontSize: 11),
                               ),
                             ),
+                          GestureDetector(
+                            onTap: _dismissInfo,
+                            behavior: HitTestBehavior.opaque,
+                            child: const Padding(
+                              padding: EdgeInsets.all(2),
+                              child: Icon(Icons.close_rounded,
+                                  color: Colors.white38, size: 16),
+                            ),
+                          ),
                         ],
                       ),
                       if (epg?.now != null) ...[
@@ -582,6 +601,24 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
   // Painel lateral (auto-close 10s com countdown)
   // ---------------------------------------------------------------------------
 
+  /// Scrim atrás do painel aberto (tap fora fecha).
+  Widget _sideScrim() {
+    return Positioned.fill(
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 200),
+        opacity: _sideOpen ? 1 : 0,
+        child: IgnorePointer(
+          ignoring: !_sideOpen,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _closeSide,
+            child: Container(color: Colors.black.withOpacity(0.45)),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _sidePanel() {
     final sideWidth = math.min(MediaQuery.of(context).size.width * 0.82, 340.0);
     return Positioned(
@@ -596,35 +633,20 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
         child: IgnorePointer(
           ignoring: !_sideOpen,
           child: _sideEverOpened
-              ? Column(
-                  children: [
-                    if (_sideOpen)
-                      TweenAnimationBuilder<double>(
-                        key: ValueKey(_sideCountdownKey),
-                        tween: Tween(begin: 0, end: 1),
-                        duration: _sideDuration,
-                        onEnd: _closeSide,
-                        builder: (context, value, _) => LinearProgressIndicator(
-                          value: value,
-                          minHeight: 3,
-                          backgroundColor: Colors.white12,
-                          valueColor:
-                              const AlwaysStoppedAnimation(Colors.deepPurpleAccent),
-                        ),
-                      ),
-                    Expanded(
-                      child: Listener(
-                        onPointerDown: (_) => _bumpSideCountdown(),
-                        child: Material(
-                          color: const Color(0xF2101014),
-                          child: SafeArea(
-                            top: false,
-                            child: _sideContent(),
-                          ),
-                        ),
-                      ),
+              ? GestureDetector(
+                  // Arrastar o painel para a esquerda também fecha.
+                  onHorizontalDragEnd: (details) {
+                    final v = details.primaryVelocity ?? 0;
+                    if (v < -250) _closeSide();
+                  },
+                  child: Material(
+                    elevation: 8,
+                    color: const Color(0xF2101014),
+                    child: SafeArea(
+                      top: false,
+                      child: _sideContent(),
                     ),
-                  ],
+                  ),
                 )
               : const SizedBox.shrink(),
         ),
@@ -784,10 +806,7 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
                     style: const TextStyle(fontSize: 10, color: Colors.white38),
                   )
                 : null,
-            onTap: () {
-              _switchTo(idx);
-              _bumpSideCountdown();
-            },
+            onTap: () => _switchTo(idx),
           ),
         if (hidden > 0)
           Padding(
