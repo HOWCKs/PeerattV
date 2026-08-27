@@ -20,8 +20,8 @@ class PeerattVApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: _providers(),
+    return ChangeNotifierProvider(
+      create: (_) => SettingsProvider()..load(),
       child: Consumer<SettingsProvider>(
         builder: (context, settings, _) {
           // Garante load das preferências antes do 1º frame.
@@ -64,7 +64,6 @@ class PeerattVApp extends StatelessWidget {
 
   List<ChangeNotifierProvider> _providers() {
     return [
-      ChangeNotifierProvider(create: (_) => SettingsProvider()),
       ChangeNotifierProvider(create: (_) => ChannelProvider()),
       ChangeNotifierProvider(create: (_) => FavoritesProvider()),
       ChangeNotifierProvider(create: (_) => RecentChannelsProvider()),
