@@ -23,7 +23,7 @@ void main() {
       final svc = LicenseService();
       // startTrial usa DateTime.now() internamente; testamos com horários
       // relativos ao relógio real.
-      final before = DateTime.now();
+      final before = DateTime.now().subtract(const Duration(hours: 10));
 
       expect(await svc.isTrialStarted(), isFalse);
       expect(await svc.isTrialActive(before), isFalse);
