@@ -9,6 +9,7 @@ import '../providers/channel_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/m3u_playlist_provider.dart';
 import '../utils/haptics.dart';
+import '../utils/nav_sounds.dart';
 import '../widgets/skeleton.dart';
 import 'addons_screen.dart';
 import 'settings_sheet.dart';
@@ -416,7 +417,10 @@ class _MenuTileState extends State<MenuTile> {
           widget.onTap();
         },
         onFocusChange: (f) {
-          if (f) Haptics.selection();
+          if (f) {
+            Haptics.selection();
+            NavSounds.tick();
+          }
           setState(() => _focused = f);
         },
         overlayColor: WidgetStateProperty.resolveWith(

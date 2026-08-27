@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 import 'providers/addon_provider.dart';
 import 'providers/channel_provider.dart';
@@ -20,35 +21,56 @@ class PeerattVApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => ChannelProvider()),
-        ChangeNotifierProvider(create: (_) => FavoritesProvider()),
-        ChangeNotifierProvider(create: (_) => RecentChannelsProvider()),
-        ChangeNotifierProvider(create: (_) => EpgProvider()),
-        ChangeNotifierProvider(create: (_) => M3uPlaylistProvider()),
-        ChangeNotifierProvider(create: (_) => AddonProvider()),
-        ChangeNotifierProvider(create: (_) => SettingsProvider()),
-      ],
-      child: MaterialApp(
-        title: 'PeerattV',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData.dark(useMaterial3: true).copyWith(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.deepPurple,
-            brightness: Brightness.dark,
-          ),
-          scaffoldBackgroundColor: const Color(0xFF121212),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Color(0xFF1E1E1E),
-            elevation: 0,
-          ),
-          cardTheme: CardTheme(
-            color: const Color(0xFF1E1E1E),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-        home: const MainMenuScreen(),
+      providers: _providers(),
+      child: Consumer<SettingsProvider>(
+        builder: (context, settings, _) {
+          // Garante load das preferências antes do 1º frame.
+          if (!settings.loaded) {
+            SchedulerBinding.instance.addPostFrameCallback((_) {
+              context.read<SettingsProvider>().load();
+            });
+          }
+          final bg = settings.oledEnabled ? const Color(0xFF000000) : const Color(0xFF121212);
+          final bar = settings.oledEnabled ? const Color(0xFF000000) : const Color(0xFF1E1E1E);
+          return MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(settings.fontScale),
+            ),
+            child: MaterialApp(
+              title: 'PeerattV',
+              debugShowCheckedModeBanner: false,
+              theme: ThemeData.dark(useMaterial3: true).copyWith(
+                colorScheme: ColorScheme.fromSeed(
+                  seedColor: Colors.deepPurple,
+                  brightness: Brightness.dark,
+                ),
+                scaffoldBackgroundColor: bg,
+                appBarTheme: AppBarTheme(backgroundColor: bar, elevation: 0),
+                cardTheme: CardTheme(
+                  color: settings.oledEnabled
+                      ? const Color(0xFF0A0A0A)
+                      : const Color(0xFF1E1E1E),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              home: const MainMenuScreen(),
+            ),
+          );
+        },
       ),
     );
+  }
+
+  List<ChangeNotifierProvider> _providers() {
+    return [
+      ChangeNotifierProvider(create: (_) => SettingsProvider()),
+      ChangeNotifierProvider(create: (_) => ChannelProvider()),
+      ChangeNotifierProvider(create: (_) => FavoritesProvider()),
+      ChangeNotifierProvider(create: (_) => RecentChannelsProvider()),
+      ChangeNotifierProvider(create: (_) => EpgProvider()),
+      ChangeNotifierProvider(create: (_) => M3uPlaylistProvider()),
+      ChangeNotifierProvider(create: (_) => AddonProvider()),
+    ];
   }
 }

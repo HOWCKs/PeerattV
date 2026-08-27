@@ -73,20 +73,76 @@ class SettingsSheet extends StatelessWidget {
                 if (v) Haptics.success();
               },
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Mais opções (tema OLED, tamanho de fonte e sons de '
-                  'navegação) chegam na próxima atualização.',
-                  style: TextStyle(fontSize: 11, color: Colors.white30),
-                ),
+            const Divider(height: 24, color: Colors.white12),
+            SwitchListTile(
+              secondary: const Icon(Icons.dark_mode_rounded,
+                  color: Colors.black87),
+              title: const Text('Tema OLED (preto puro)',
+                  style: TextStyle(fontSize: 14, color: Colors.white)),
+              subtitle: const Text(
+                'Economiza bateria em telas AMOLED',
+                style: TextStyle(fontSize: 11.5, color: Colors.white38),
               ),
+              value: settings.oledEnabled,
+              activeColor: Colors.deepPurpleAccent,
+              onChanged: (v) {
+                Haptics.light();
+                context.read<SettingsProvider>().setOledEnabled(v);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.text_fields_rounded,
+                  color: Colors.lightBlueAccent),
+              title: const Text('Tamanho do texto',
+                  style: TextStyle(fontSize: 14, color: Colors.white)),
+              subtitle: Slider(
+                value: settings.fontScale,
+                min: 0.85,
+                max: 1.3,
+                divisions: 3,
+                label: _fontLabel(settings.fontScale),
+                activeColor: Colors.deepPurpleAccent,
+                onChanged: (v) {
+                  Haptics.selection();
+                  context.read<SettingsProvider>().setFontScale(v);
+                },
+              ),
+              trailing: Text(
+                _fontLabel(settings.fontScale),
+                style: const TextStyle(
+                    fontSize: 11.5, color: Colors.white38),
+              ),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.volume_up_rounded,
+                  color: Colors.amberAccent),
+              title: const Text('Sons de navegação (TV)',
+                  style: TextStyle(fontSize: 14, color: Colors.white)),
+              subtitle: const Text(
+                'Beep sutil ao mover o foco com o controle',
+                style: TextStyle(fontSize: 11.5, color: Colors.white38),
+              ),
+              value: settings.navSounds,
+              activeColor: Colors.deepPurpleAccent,
+              onChanged: (v) =>
+                  context.read<SettingsProvider>().setNavSounds(v),
             ),
           ],
         ),
       ),
     );
+  }
+}
+
+String _fontLabel(double scale) {
+  switch (scale) {
+    case <= 0.85:
+      return 'Pequeno';
+    case <= 1.0:
+      return 'Normal';
+    case <= 1.15:
+      return 'Grande';
+    default:
+      return 'Muito grande';
   }
 }

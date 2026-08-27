@@ -44,6 +44,13 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Cache local completo com timestamp.
   - Fallback automático para dados em cache quando a conexão falhar ou houver degradação em serviços externos.
 
+## Novidades v1.9 — Pacote C: conforto e acessibilidade
+
+- ⚫ **Tema OLED (preto puro)** em ⚙ Configurações — economiza bateria em telas AMOLED (fundo, barras e cards em preto real).
+- 🔠 **Tamanho do texto ajustável**: Pequeno / Normal / Grande / Muito grande (afeta o app inteiro).
+- 🔉 **Sons de navegação (TV)**: beep sutil ao mover o foco com o controle (D-pad) — desligado por padrão.
+- 👆 **Gestos no player de listas**: deslize **vertical na esquerda** = **volume**; **na direita** = **brilho** (HUD com percentual; brilho é overlay local, não mexe no sistema).
+
 ## Novidades v1.8.1 — Player estável: Ao vivo vs VOD
 
 - 🔴 **O app agora distingue AO VIVO de conteúdo gravado (VOD)** nas listas: duração do `#EXTINF`, extensão do arquivo (`.mp4/.mkv/…`) e grupos (Filmes/Séries/Novelas…) — badge **AO VIVO** (vermelho) ou **VOD** nos cards e no player.

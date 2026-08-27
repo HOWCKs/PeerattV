@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:peerattv/providers/settings_provider.dart';
+import 'package:peerattv/utils/nav_sounds.dart';
 import 'package:peerattv/utils/haptics.dart';
 import 'package:peerattv/widgets/empty_state.dart';
 import 'package:peerattv/widgets/skeleton.dart';
@@ -68,3 +69,28 @@ void main() {
     });
   });
 }
+
+group('SettingsProvider — Pacote C', () {
+    test('tema OLED, fonte e sons persistem', () async {
+      final settings = SettingsProvider();
+      await settings.load();
+      expect(settings.oledEnabled, isFalse);
+      expect(settings.fontScale, 1.0);
+      expect(settings.navSounds, isFalse);
+
+      await settings.setOledEnabled(true);
+      expect(settings.themeMode, AppThemeMode.oled);
+      expect(settings.oledEnabled, isTrue);
+
+      await settings.setFontScale(1.3);
+      await settings.setNavSounds(true);
+      expect(NavSounds.enabled, isTrue);
+
+      final s2 = SettingsProvider();
+      await s2.load();
+      expect(s2.oledEnabled, isTrue);
+      expect(s2.fontScale, 1.3);
+      expect(s2.navSounds, isTrue);
+      expect(s2.themeMode, AppThemeMode.oled);
+    });
+  });

@@ -301,7 +301,13 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
             ),
             // Double-tap seek (∓10s) — apenas em conteúdo gravado (VOD).
             if (_channel.isVod) _doubleTapZones(),
+            if (_brightness < 1)
+              IgnorePointer(
+                child: Container(
+                    color: Colors.black.withOpacity(1 - _brightness)),
+              ),
             _topBar(),
+            _gestureHud(),
             _liveBadge(),
             if (_showControls) _transportControls(),
             if (_showControls) _bottomBar(),
