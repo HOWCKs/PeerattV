@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
 import '../models/stream.dart';
+import '../utils/player_error_helper.dart';
 
 enum PlayerAspectRatioMode {
   fit16x9('16:9 (Padrão)', 16 / 9, BoxFit.contain),
@@ -97,31 +98,38 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
 
       // Prepare headers if needed
       final Map<String, String> headers = {};
+      // User-Agent SEMPRE presente: o padrão do ExoPlayer (Dalvik) é
+      // bloqueado por muitos servidores IPTV.
+      headers['User-Agent'] =
+          (widget.stream.userAgent != null && widget.stream.userAgent!.isNotEmpty)
+              ? widget.stream.userAgent!
+              : 'PeerattV/1.3 (IPTV; Android)';
+
       if (widget.stream.referrer != null && widget.stream.referrer!.isNotEmpty) {
         headers['Referer'] = widget.stream.referrer!;
         headers['Referrer'] = widget.stream.referrer!;
       }
-      if (widget.stream.userAgent != null && widget.stream.userAgent!.isNotEmpty) {
-        headers['User-Agent'] = widget.stream.userAgent!;
-      }
 
-      final controller = headers.isNotEmpty
-          ? VideoPlayerController.networkUrl(uri, httpHeaders: headers)
-          : VideoPlayerController.networkUrl(uri);
+      final controller =
+          VideoPlayerController.networkUrl(uri, httpHeaders: headers);
 
       _videoController = controller;
 
       _videoController!.addListener(() {
         final value = _videoController!.value;
         if (value.hasError) {
-          final error = value.errorDescription ?? 'Erro desconhecido no player';
+          final raw = value.errorDescription ?? 'Erro desconhecido no player';
           if (!_hasError) {
+            final friendly = friendlyPlayerError(raw);
+            final detail = compactTechnicalDetail(raw);
             setState(() {
               _hasError = true;
-              _errorMessage = error;
+              _errorMessage = friendly;
               _isBuffering = false;
             });
-            widget.onError?.call(error);
+            widget.onError?.call(
+              detail.isEmpty ? friendly : '$friendly\n\nDetalhe: $detail',
+            );
           }
         }
         if (mounted) {

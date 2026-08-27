@@ -18,7 +18,10 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Prévia do próximo programa da grade ("A seguir").
   - Modal interativo com a grade completa de programação 24h por canal (Hoje e Amanhã).
   - Parser de XMLTV e gerador de grade horária dinâmica com fallback offline resiliente a quedas de servidores externos.
-- ✅ **Player Avançado HLS:**
+- ✅ **Player Avançado HLS (compatível com IPTV real):**
+  - **HTTP puro liberado** (`usesCleartextTraffic`) — a maioria das listas IPTV usa `http://`, bloqueado por padrão no Android 9+.
+  - **User-Agent próprio do app** em toda reprodução (o `Dalvik` padrão do ExoPlayer é recusado por muitos servidores), com override por entrada (`#EXTVLCOPT`/atributos do EXTINF).
+  - **Erros traduzidos** para linguagem humana (Source error → canal offline/UA bloqueado/link expirado, 403, 404, timeout, DRM, codec...).
   - `video_player` + `chewie` com suporte a headers HTTP (`Referer`, `User-Agent`).
   - **Alternância de Proporção de Tela (Aspect Ratio):** 16:9 (Padrão), 4:3 (Clássico), Preencher (Zoom / Cover), Esticar e Original (Fit).
   - **Fallback Automático de Streams:** Caso o stream principal falhe, o player tenta automaticamente os streams alternativos do canal antes de emitir erro.
