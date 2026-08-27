@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/m3u_playlist.dart';
+import '../widgets/app_snackbars.dart';
+import '../widgets/empty_state.dart';
+import 'addons_screen.dart';
 import '../providers/addon_provider.dart';
 import '../providers/m3u_playlist_provider.dart';
 import 'm3u_channel_browser_screen.dart';
@@ -55,13 +58,8 @@ class _M3uManagerScreenState extends State<M3uManagerScreen> {
                 : () async {
                     await context.read<M3uPlaylistProvider>().refreshAll();
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            provider.lastMessage ?? 'Listas atualizadas.',
-                          ),
-                        ),
-                      );
+                      AppSnack.info(context,
+                          provider.lastMessage ?? 'Listas atualizadas.');
                     }
                   },
           ),
@@ -147,18 +145,18 @@ class _M3uManagerScreenState extends State<M3uManagerScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.video_library_outlined, size: 64, color: Colors.white24),
-            const SizedBox(height: 14),
-            const Text(
-              'Nenhuma lista M3U',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white70),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Adicione uma playlist por URL (.m3u/.m3u8) ou instale\n'
-              'add-ons na aba de catálogo — tudo aparece aqui.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.white38),
+            EmptyStateWidget(
+              icon: Icons.video_library_outlined,
+              iconColor: const Color(0xFF00897B),
+              title: 'Nenhuma lista M3U',
+              message: 'Adicione uma playlist por URL (.m3u/.m3u8) ou '
+                  'instale add-ons no catálogo — os canais aparecem aqui '
+                  'com categorias.',
+              actionLabel: 'Instalar add-ons do catálogo',
+              onAction: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AddonsScreen()),
+              ),
             ),
           ],
         ),

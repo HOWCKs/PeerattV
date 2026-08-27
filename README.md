@@ -44,6 +44,14 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Cache local completo com timestamp.
   - Fallback automático para dados em cache quando a conexão falhar ou houver degradação em serviços externos.
 
+## Novidades v1.7 — Pacote de UX (feedback tátil + skeletons + microcopy)
+
+- 📳 **Feedback tátil central** (com toggle em ⚙ Configurações no menu): toque nos tiles, foco por D-pad, **tick ao trocar de canal**, **duplo pulso ao favoritar**, pulso grave em erros, confirmação em importações
+- 💀 **Skeletons animados** (shimmer próprio, sem dependências): grid do menu e cards de canais com a forma real do conteúdo durante o carregamento
+- ✨ **Entrada em cascata** dos tiles do menu + **contador animado** de canais (0 → 40.8k)
+- 💬 **Microcopy que ensina**: estados vazios com ilustração e ação no lugar ("Nenhum favorito → Explorar TV ao Vivo", "Nenhuma lista M3U → Instalar add-ons", "Nenhum add-on → ir ao Catálogo")
+- 🎨 **SnackBars padronizados**: sucesso (teal), erro (vermelho) e info (neutro), com ícone e haptics
+
 ## Novidades v1.6 — Ícone novo + Navegador integrado
 
 - 🎨 **Novo ícone do app**: monograma R+V em cetim azul-petróleo com filete dourado, rosa dos ventos e gotas d'água sobre azulejo branco (adaptive icon Android em todas as densidades).

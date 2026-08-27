@@ -6,8 +6,12 @@ import 'package:provider/provider.dart';
 import '../models/addon.dart';
 import '../providers/addon_provider.dart';
 import '../providers/channel_provider.dart';
+import '../providers/settings_provider.dart';
 import '../providers/m3u_playlist_provider.dart';
+import '../utils/haptics.dart';
+import '../widgets/skeleton.dart';
 import 'addons_screen.dart';
+import 'settings_sheet.dart';
 import 'browser_screen.dart';
 import 'favorites_screen.dart';
 import 'home_screen.dart';
@@ -34,6 +38,8 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
   Future<void> _bootstrap() async {
     if (!mounted) return;
+
+    unawaited(context.read<SettingsProvider>().load());
 
     // iptv-org (com cache offline); carrega em background p/ badges do menu.
     final channelProvider = context.read<ChannelProvider>();
@@ -108,14 +114,25 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
           ),
         ),
         child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(context),
-              const SizedBox(height: 4),
-              Expanded(child: _buildMenuGrid(context)),
-              _buildFooter(context),
-            ],
+          child: Consumer<ChannelProvider>(
+            builder: (context, channels, _) {
+              final firstLoad = (channels.state == ChannelLoadState.initial ||
+                      channels.state == ChannelLoadState.loading) &&
+                  channels.allChannels.isEmpty;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeader(context),
+                  const SizedBox(height: 4),
+                  Expanded(
+                    child: firstLoad
+                        ? const SkeletonMenuGrid()
+                        : _buildMenuGrid(context),
+                  ),
+                  _buildFooter(context),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -172,10 +189,12 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
             tooltip: 'Atualizar listas e canais',
             icon: const Icon(Icons.refresh, color: Colors.white70),
             onPressed: () {
+              Haptics.light();
               context.read<ChannelProvider>().loadChannels(forceRefresh: true);
               context.read<M3uPlaylistProvider>().refreshAll();
             },
           ),
+          const SettingsButton(),
         ],
       ),
     );
@@ -205,17 +224,20 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
   }
 
   List<Widget> _tiles(BuildContext context) {
-    return [
+    final base = <Widget>[
       Consumer<ChannelProvider>(
         builder: (context, provider, _) {
           final count = provider.allChannels.length;
-          final subtitle = count > 0
-              ? '${_formatCount(count)} canais • iptv-org'
-              : 'Canais abertos • iptv-org';
           return MenuTile(
             icon: Icons.live_tv_rounded,
             title: 'TV ao Vivo',
-            subtitle: subtitle,
+            subtitle: count > 0 ? null : 'Canais abertos • iptv-org',
+            subtitleWidget: count > 0
+                ? AnimatedCount(
+                    value: count,
+                    formatter: (v) => '${_formatCount(v)} canais • iptv-org',
+                  )
+                : null,
             gradient: const [Color(0xFF7C4DFF), Color(0xFF4527A0)],
             onTap: () => _push(context, const HomeScreen()),
           );
@@ -281,6 +303,10 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
         gradient: const [Color(0xFF546E7A), Color(0xFF263238)],
         onTap: () => _showAbout(context),
       ),
+    ];
+    return [
+      for (var i = 0; i < base.length; i++)
+        StaggerIn(index: i, child: base[i]),
     ];
   }
 
@@ -352,7 +378,8 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 class MenuTile extends StatefulWidget {
   final IconData icon;
   final String title;
-  final String subtitle;
+  final String? subtitle;
+  final Widget? subtitleWidget;
   final List<Color> gradient;
   final String? badge;
   final VoidCallback onTap;
@@ -361,7 +388,8 @@ class MenuTile extends StatefulWidget {
     super.key,
     required this.icon,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
+    this.subtitleWidget,
     required this.gradient,
     required this.onTap,
     this.badge,
@@ -383,8 +411,14 @@ class _MenuTileState extends State<MenuTile> {
       curve: Curves.easeOut,
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: widget.onTap,
-        onFocusChange: (f) => setState(() => _focused = f),
+        onTap: () {
+          Haptics.light();
+          widget.onTap();
+        },
+        onFocusChange: (f) {
+          if (f) Haptics.selection();
+          setState(() => _focused = f);
+        },
         overlayColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.pressed)
               ? Colors.white.withOpacity(0.08)
@@ -450,16 +484,87 @@ class _MenuTileState extends State<MenuTile> {
                 ),
               ),
               const SizedBox(height: 3),
-              Text(
-                widget.subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 11.5),
-              ),
+              if (widget.subtitleWidget != null)
+                widget.subtitleWidget!
+              else if (widget.subtitle != null)
+                Text(
+                  widget.subtitle!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 11.5),
+                ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+
+/// Entrada em cascata dos tiles (stagger de 40ms por índice).
+class StaggerIn extends StatefulWidget {
+  final int index;
+  final Widget child;
+
+  const StaggerIn({super.key, required this.index, required this.child});
+
+  @override
+  State<StaggerIn> createState() => _StaggerInState();
+}
+
+class _StaggerInState extends State<StaggerIn>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 380),
+  );
+  late final Animation<double> _fade = CurvedAnimation(
+      parent: _controller, curve: Curves.easeOutCubic);
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(Duration(milliseconds: 60 + widget.index * 40), () {
+      if (mounted) _controller.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _fade,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.10),
+          end: Offset.zero,
+        ).animate(_fade),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Contador que "rola" de 0 até o valor (feedback de lista processada).
+class AnimatedCount extends StatelessWidget {
+  final int value;
+  final String Function(int) formatter;
+
+  const AnimatedCount({super.key, required this.value, required this.formatter});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: value.toDouble()),
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.easeOutCubic,
+      builder: (context, v, _) => Text(formatter(v.round())),
     );
   }
 }

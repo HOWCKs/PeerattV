@@ -7,6 +7,8 @@ import '../providers/addon_provider.dart';
 import '../providers/m3u_playlist_provider.dart';
 import '../services/kodi_addon_analyzer.dart';
 import '../services/addon_service.dart';
+import '../widgets/app_snackbars.dart';
+import '../widgets/empty_state.dart';
 import '../services/kodi_repo_service.dart';
 import '../services/kodi_settings_service.dart';
 import 'kodi_settings_page.dart';
@@ -77,14 +79,18 @@ class AddonInstaller {
       case AddonType.repository:
         final infoUrl = addon.repoInfoUrl ?? addon.url;
         final addons = await provider.addRepo(infoUrl, name: addon.name);
-        if (silent) return;
-        messenger.showSnackBar(SnackBar(
-          content: Text(addons.isEmpty
-              ? 'Repositório "${addon.name}" instalado, mas a fonte falhou: '
-                  '${provider.lastError ?? "sem resposta"}.'
-              : 'Repositório "${addon.name}" adicionado — '
-                  '${addons.length} add-on(s) na aba Repositórios.'),
-        ));
+          if (silent) return;
+        if (addons.isEmpty) {
+          AppSnack.error(
+              context,
+              'Repositório "${addon.name}" instalado, mas a fonte falhou: '
+                  '${provider.lastError ?? "sem resposta"}.');
+        } else {
+          AppSnack.success(
+              context,
+              'Repositório "${addon.name}" adicionado — '
+                  '${addons.length} add-on(s) na aba Repositórios.');
+        }
         return;
 
       case AddonType.kodi:
@@ -555,17 +561,12 @@ class _InstalledTab extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.extension_off_outlined, size: 56, color: Colors.white24),
-              const SizedBox(height: 12),
-              const Text(
-                'Nenhum add-on instalado',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white70),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Instale do catálogo ou adicione um repositório\ncolaborativo (Vikings, KelTec, etc.).',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: Colors.white38),
+              EmptyStateWidget(
+                icon: Icons.extension_rounded,
+                iconColor: const Color(0xFFEF6C00),
+                title: 'Nenhum add-on instalado',
+                message: 'Instale do Catálogo em 1 toque (Vikings, iptv-org…) '
+                    'ou adicione um repositório no estilo Kodi.',
               ),
             ],
           ),

@@ -7,6 +7,7 @@ import '../providers/epg_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/recent_channels_provider.dart';
 import '../utils/country_helper.dart';
+import '../utils/haptics.dart';
 import '../widgets/channel_card.dart';
 import '../widgets/error_view.dart';
 import '../widgets/loading_view.dart';
@@ -277,7 +278,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 enrichedChannel: enriched,
                 isFavorite: isFav,
                 onTap: () => _openPlayer(context, enriched),
-                onFavoriteToggle: () => favProvider.toggleFavorite(enriched.channel.id),
+                onFavoriteToggle: () {
+                    Haptics.success();
+                    favProvider.toggleFavorite(enriched.channel.id);
+                  },
               );
             },
           );
@@ -294,7 +298,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   enrichedChannel: enriched,
                   isFavorite: isFav,
                   onTap: () => _openPlayer(context, enriched),
-                  onFavoriteToggle: () => favProvider.toggleFavorite(enriched.channel.id),
+                  onFavoriteToggle: () {
+                    Haptics.success();
+                    favProvider.toggleFavorite(enriched.channel.id);
+                  },
                 ),
               );
             },

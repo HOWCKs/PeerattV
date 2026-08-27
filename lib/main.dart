@@ -6,6 +6,7 @@ import 'providers/epg_provider.dart';
 import 'providers/favorites_provider.dart';
 import 'providers/m3u_playlist_provider.dart';
 import 'providers/recent_channels_provider.dart';
+import 'providers/settings_provider.dart';
 import 'screens/main_menu_screen.dart';
 
 void main() {
@@ -26,6 +27,7 @@ class PeerattVApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => EpgProvider()),
         ChangeNotifierProvider(create: (_) => M3uPlaylistProvider()),
         ChangeNotifierProvider(create: (_) => AddonProvider()),
+        ChangeNotifierProvider(create: (_) => SettingsProvider()),
       ],
       child: MaterialApp(
         title: 'PeerattV',

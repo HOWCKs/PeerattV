@@ -8,6 +8,7 @@ import '../models/m3u_playlist.dart';
 import '../models/stream.dart';
 import '../providers/m3u_playlist_provider.dart';
 import '../services/xmltv_epg_service.dart';
+import '../utils/haptics.dart';
 import 'video_player_widget.dart';
 
 /// Player de canais vindos de listas M3U.
@@ -140,6 +141,7 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
 
   void _switchTo(int newIndex) {
     if (newIndex < 0 || newIndex >= widget.channels.length) return;
+    Haptics.channelTick();
     setState(() {
       _index = newIndex;
       _error = null;

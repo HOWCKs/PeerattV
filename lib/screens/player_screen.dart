@@ -8,6 +8,7 @@ import '../providers/epg_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/recent_channels_provider.dart';
 import '../utils/category_helper.dart';
+import '../utils/haptics.dart';
 import '../utils/country_helper.dart';
 import '../widgets/epg_widget.dart';
 import 'video_player_widget.dart';
@@ -65,6 +66,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _switchChannel(EnrichedChannel newChannel) {
+    Haptics.channelTick();
     setState(() {
       _currentChannel = newChannel;
       _initStream();
