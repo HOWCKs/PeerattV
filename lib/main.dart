@@ -9,7 +9,7 @@ import 'providers/favorites_provider.dart';
 import 'providers/m3u_playlist_provider.dart';
 import 'providers/recent_channels_provider.dart';
 import 'providers/settings_provider.dart';
-import 'screens/activation_screen.dart';
+import 'providers/license_provider.dart';
 import 'screens/main_menu_screen.dart';
 import 'widgets/license_gate.dart';
 
