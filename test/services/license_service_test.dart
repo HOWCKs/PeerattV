@@ -28,7 +28,8 @@ void main() {
       expect(await svc.isTrialStarted(), isFalse);
 
       final start = await svc.startTrial();
-      expect(start.isAfter(before.subtract(const Duration(seconds: 5))),
+      expect(start.isAfter(
+              DateTime.now().subtract(const Duration(seconds: 5))),
           isTrue);
       expect(await svc.isTrialStarted(), isTrue);
       expect(await svc.isTrialActive(DateTime.now()), isTrue);
