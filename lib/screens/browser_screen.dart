@@ -248,7 +248,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
                               ? _stalledView()
                               : Stack(
                                   children: [
-                                    WebViewWidget(controller: controller),
+                                    _webViewWidget(controller),
                                     if (_loading)
                                       const Positioned(
                                         top: 0,
