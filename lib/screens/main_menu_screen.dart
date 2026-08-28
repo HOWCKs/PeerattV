@@ -7,6 +7,7 @@ import '../providers/channel_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/license_provider.dart';
 import '../providers/m3u_playlist_provider.dart';
+import '../ui/engraved_icon.dart';
 import '../ui/neu.dart';
 import '../utils/haptics.dart';
 import '../utils/nav_sounds.dart';

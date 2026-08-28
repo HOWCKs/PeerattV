@@ -247,12 +247,10 @@ class _M3uManagerScreenState extends State<M3uManagerScreen> {
 
 class _PlaylistCard extends StatelessWidget {
   final M3uPlaylist playlist;
-  final String? addonName;
   final VoidCallback onOpen;
 
   const _PlaylistCard({
     required this.playlist,
-    this.addonName,
     required this.onOpen,
   });
 

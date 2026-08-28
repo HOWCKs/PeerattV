@@ -80,7 +80,6 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
         return;
       }
       final v = controller.value;
-      final nowMs = DateTime.now().millisecondsSinceEpoch;
 
       // Histórico de posição (últimas 4 leituras = ~8s)
       _positionHistory.add(v.position.inMilliseconds);
