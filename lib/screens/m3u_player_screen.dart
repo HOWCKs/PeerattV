@@ -8,6 +8,8 @@ import '../models/m3u_channel.dart';
 import '../models/m3u_playlist.dart';
 import '../models/stream.dart';
 import '../providers/m3u_playlist_provider.dart';
+import '../providers/settings_provider.dart';
+import '../ui/neu.dart';
 import '../services/xmltv_epg_service.dart';
 import '../utils/haptics.dart';
 import 'package:video_player/video_player.dart';
@@ -897,13 +899,12 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
               ? (size.width >= 1920 || size.height >= 1080 ? 'FHD' : 'HD+')
               : (size.width > 0 ? 'SD' : '');
 
-          return Container(
+          final oled =
+              context.read<SettingsProvider>().oledEnabled;
+          return NeuBox(
+            oled: oled,
+            borderRadius: BorderRadius.circular(18),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.72),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withOpacity(0.12)),
-            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

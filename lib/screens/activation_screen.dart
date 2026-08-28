@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../providers/license_provider.dart';
 import '../services/license_service.dart';
 import '../utils/haptics.dart';
+import '../ui/neu.dart';
 import '../widgets/app_snackbars.dart';
 
 /// Tela de ativação — aparece quando o trial expirou ou não foi iniciado.
@@ -76,15 +77,10 @@ class ActivationScreen extends StatelessWidget {
                   const SizedBox(height: 14),
 
                   // ID do aparelho
-                  Container(
+                  NeuBox(
+                    oled: false,
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.05),
-                      borderRadius: BorderRadius.circular(12),
-                      border:
-                          Border.all(color: Colors.white.withOpacity(0.1)),
-                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -126,12 +122,10 @@ class ActivationScreen extends StatelessWidget {
                   // WhatsApp do suporte (lead)
                   SizedBox(
                     width: double.infinity,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF25D366),
-                        foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                      ),
+                    child: NeuPressable(
+                      oled: false,
+                      accentBorder: const Color(0xFF25D366),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
                       onPressed: () {
                         Haptics.medium();
                         _openWhatsApp(
@@ -139,10 +133,19 @@ class ActivationScreen extends StatelessWidget {
                             'Olá! Quero assinar o PeerattV.\n'
                             'Meu ID de ativação: $deviceId');
                       },
-                      icon: const Icon(Icons.chat_rounded),
-                      label: const Text('FALAR COM O SUPORTE NO WHATSAPP',
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 13)),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.chat_rounded,
+                              color: Color(0xFF25D366), size: 20),
+                          SizedBox(width: 10),
+                          Text('FALAR COM O SUPORTE NO WHATSAPP',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                  color: Color(0xFF25D366))),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -176,10 +179,10 @@ class _StatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!provider.trialStarted) {
-      return Container(
+      return NeuBox(
+        oled: false,
         width: double.infinity,
         padding: const EdgeInsets.all(18),
-        decoration: _cardDecoration(),
         child: Column(
           children: [
             const Text(
@@ -200,12 +203,10 @@ class _StatusCard extends StatelessWidget {
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.tealAccent,
-                  foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                ),
+              child: NeuPressable(
+                oled: false,
+                accentBorder: NeuTheme.accent2,
+                padding: const EdgeInsets.symmetric(vertical: 14),
                 onPressed: () async {
                   Haptics.medium();
                   await context.read<LicenseProvider>().startTrial();
@@ -214,10 +215,19 @@ class _StatusCard extends StatelessWidget {
                         context, 'Teste iniciado! 3 horas de acesso completo.');
                   }
                 },
-                icon: const Icon(Icons.play_circle_fill_rounded, size: 22),
-                label: const Text('INICIAR TESTE GRÁTIS',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 14)),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: const [
+                    Icon(Icons.play_circle_fill_rounded,
+                        size: 22, color: NeuTheme.accent2),
+                    SizedBox(width: 10),
+                    Text('INICIAR TESTE GRÁTIS',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: NeuTheme.accent2)),
+                  ],
+                ),
               ),
             ),
           ],
@@ -232,11 +242,13 @@ class _StatusCard extends StatelessWidget {
     final m = remaining.inMinutes.remainder(60).toString().padLeft(2, '0');
     final s = remaining.inSeconds.remainder(60).toString().padLeft(2, '0');
 
-    return Container(
+    return NeuBox(
+      oled: false,
       width: double.infinity,
       padding: const EdgeInsets.all(18),
-      decoration: _cardDecoration(
-          border: active ? Colors.tealAccent : Colors.redAccent),
+      border: Border.all(
+          color: (active ? Colors.tealAccent : Colors.redAccent)
+              .withOpacity(0.4)),
       child: Column(
         children: [
           Icon(
@@ -346,32 +358,30 @@ class _CodeEntryState extends State<_CodeEntry> {
           Row(
             children: [
               Expanded(
-                child: TextField(
-                  controller: _controller,
-                  textCapitalization: TextCapitalization.characters,
-                  style: const TextStyle(
-                      fontSize: 14,
-                      fontFamily: 'monospace',
-                      color: Colors.white,
-                      letterSpacing: 1.5),
-                  decoration: InputDecoration(
-                    hintText: 'XXXX-XXXX-XXXX',
-                    isDense: true,
-                    filled: true,
-                    fillColor: Colors.black26,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10)),
+                child: NeuField(
+                  oled: false,
+                  child: TextField(
+                    controller: _controller,
+                    textCapitalization: TextCapitalization.characters,
+                    style: const TextStyle(
+                        fontSize: 14,
+                        fontFamily: 'monospace',
+                        color: Colors.white,
+                        letterSpacing: 1.5),
+                    decoration: const InputDecoration(
+                      hintText: 'XXXX-XXXX-XXXX',
+                      isDense: true,
+                      border: InputBorder.none,
+                    ),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.deepPurpleAccent,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                      vertical: 12, horizontal: 16),
-                ),
+              NeuPressable(
+                oled: false,
+                accentBorder: NeuTheme.accent,
+                padding: const EdgeInsets.symmetric(
+                    vertical: 12, horizontal: 16),
                 onPressed: () async {
                   Haptics.medium();
                   final code = _controller.text.trim();
@@ -388,7 +398,9 @@ class _CodeEntryState extends State<_CodeEntry> {
                   }
                 },
                 child: const Text('ATIVAR',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: NeuTheme.accent)),
               ),
             ],
           ),
@@ -486,20 +498,17 @@ class _AppBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-            colors: [Color(0xFF7C4DFF), Color(0xFF512DA8)]),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF7C4DFF).withOpacity(0.4),
-            blurRadius: 30,
-          ),
-        ],
+        color: NeuTheme.surface(false),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: NeuTheme.raised(false, distance: 6, blur: 16),
       ),
-      child:
-          const Icon(Icons.live_tv_rounded, color: Colors.white, size: 40),
+      child: const EmbossedIcon(
+        icon: Icons.live_tv_rounded,
+        oled: false,
+        size: 38,
+      ),
     );
   }
 }

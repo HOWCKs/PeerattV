@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/settings_provider.dart';
+import '../ui/neu.dart';
 import '../utils/haptics.dart';
 
 /// Botão ⚙ do cabeçalho — abre a folha de configurações.
@@ -16,6 +17,7 @@ class SettingsButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final oled = context.watch<SettingsProvider>().oledEnabled;
     return IconButton(
       tooltip: 'Configurações',
       icon: const Icon(Icons.settings_outlined, color: Colors.white70),
@@ -23,7 +25,7 @@ class SettingsButton extends StatelessWidget {
         Haptics.light();
         showModalBottomSheet<void>(
           context: context,
-          backgroundColor: const Color(0xFF1B1B1F),
+          backgroundColor: NeuTheme.bg(oled),
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
           ),
@@ -47,85 +49,164 @@ class SettingsSheet extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 'Configurações',
                 style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
-                    color: Colors.white),
+                    color: NeuTheme.textPrimary),
               ),
             ),
-            SwitchListTile(
-              secondary: const Icon(Icons.vibration_rounded,
-                  color: Colors.deepPurpleAccent),
-              title: const Text('Vibração (feedback tátil)',
-                  style: TextStyle(fontSize: 14, color: Colors.white)),
-              subtitle: const Text(
-                'Resposta tátil ao tocar, trocar canal e favoritar',
-                style: TextStyle(fontSize: 11.5, color: Colors.white38),
+            NeuBox(
+              oled: settings.oledEnabled,
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  EmbossedIcon(
+                      icon: Icons.vibration_rounded, oled: settings.oledEnabled),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: const [
+                        Text('Vibração (feedback tátil)',
+                            style: TextStyle(
+                                fontSize: 14, color: NeuTheme.textPrimary)),
+                        SizedBox(height: 2),
+                        Text(
+                            'Resposta tátil ao tocar, trocar canal e favoritar',
+                            style: TextStyle(
+                                fontSize: 11.5, color: NeuTheme.textFaint)),
+                      ],
+                    ),
+                  ),
+                  NeuToggle(
+                    oled: settings.oledEnabled,
+                    value: settings.hapticsEnabled,
+                    onChanged: (v) async {
+                      await context
+                          .read<SettingsProvider>()
+                          .setHapticsEnabled(v);
+                      if (v) Haptics.success();
+                    },
+                  ),
+                ],
               ),
-              value: settings.hapticsEnabled,
-              activeColor: Colors.deepPurpleAccent,
-              onChanged: (v) async {
-                await context.read<SettingsProvider>().setHapticsEnabled(v);
-                if (v) Haptics.success();
-              },
             ),
             const Divider(height: 24, color: Colors.white12),
-            SwitchListTile(
-              secondary: const Icon(Icons.dark_mode_rounded,
-                  color: Colors.black87),
-              title: const Text('Tema OLED (preto puro)',
-                  style: TextStyle(fontSize: 14, color: Colors.white)),
-              subtitle: const Text(
-                'Economiza bateria em telas AMOLED',
-                style: TextStyle(fontSize: 11.5, color: Colors.white38),
-              ),
-              value: settings.oledEnabled,
-              activeColor: Colors.deepPurpleAccent,
-              onChanged: (v) {
-                Haptics.light();
-                context.read<SettingsProvider>().setOledEnabled(v);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.text_fields_rounded,
-                  color: Colors.lightBlueAccent),
-              title: const Text('Tamanho do texto',
-                  style: TextStyle(fontSize: 14, color: Colors.white)),
-              subtitle: Slider(
-                value: settings.fontScale,
-                min: 0.85,
-                max: 1.3,
-                divisions: 3,
-                label: _fontLabel(settings.fontScale),
-                activeColor: Colors.deepPurpleAccent,
-                onChanged: (v) {
-                  Haptics.selection();
-                  context.read<SettingsProvider>().setFontScale(v);
-                },
-              ),
-              trailing: Text(
-                _fontLabel(settings.fontScale),
-                style: const TextStyle(
-                    fontSize: 11.5, color: Colors.white38),
+            NeuBox(
+              oled: settings.oledEnabled,
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  EmbossedIcon(
+                      icon: Icons.dark_mode_rounded,
+                      oled: settings.oledEnabled,
+                      color: NeuTheme.accent2),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: const [
+                        Text('Tema OLED (preto puro)',
+                            style: TextStyle(
+                                fontSize: 14, color: NeuTheme.textPrimary)),
+                        SizedBox(height: 2),
+                        Text('Economiza bateria em telas AMOLED',
+                            style: TextStyle(
+                                fontSize: 11.5, color: NeuTheme.textFaint)),
+                      ],
+                    ),
+                  ),
+                  NeuToggle(
+                    oled: settings.oledEnabled,
+                    value: settings.oledEnabled,
+                    onChanged: (v) {
+                      Haptics.light();
+                      context.read<SettingsProvider>().setOledEnabled(v);
+                    },
+                  ),
+                ],
               ),
             ),
-            SwitchListTile(
-              secondary: const Icon(Icons.volume_up_rounded,
-                  color: Colors.amberAccent),
-              title: const Text('Sons de navegação (TV)',
-                  style: TextStyle(fontSize: 14, color: Colors.white)),
-              subtitle: const Text(
-                'Beep sutil ao mover o foco com o controle',
-                style: TextStyle(fontSize: 11.5, color: Colors.white38),
+            NeuBox(
+              oled: settings.oledEnabled,
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      EmbossedIcon(
+                          icon: Icons.text_fields_rounded,
+                          oled: settings.oledEnabled,
+                          color: Colors.lightBlueAccent),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Text('Tamanho do texto',
+                            style: TextStyle(
+                                fontSize: 14, color: NeuTheme.textPrimary)),
+                      ),
+                      Text(_fontLabel(settings.fontScale),
+                          style: const TextStyle(
+                              fontSize: 11.5, color: NeuTheme.textFaint)),
+                    ],
+                  ),
+                  NeuProgress(
+                    oled: settings.oledEnabled,
+                    value: (settings.fontScale - 0.85) / 0.45,
+                  ),
+                  Slider(
+                    value: settings.fontScale,
+                    min: 0.85,
+                    max: 1.3,
+                    divisions: 3,
+                    label: _fontLabel(settings.fontScale),
+                    activeColor: NeuTheme.accent,
+                    onChanged: (v) {
+                      Haptics.selection();
+                      context.read<SettingsProvider>().setFontScale(v);
+                    },
+                  ),
+                ],
               ),
-              value: settings.navSounds,
-              activeColor: Colors.deepPurpleAccent,
-              onChanged: (v) =>
-                  context.read<SettingsProvider>().setNavSounds(v),
+            ),
+            NeuBox(
+              oled: settings.oledEnabled,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  EmbossedIcon(
+                      icon: Icons.volume_up_rounded,
+                      oled: settings.oledEnabled,
+                      color: Colors.amberAccent),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: const [
+                        Text('Sons de navegação (TV)',
+                            style: TextStyle(
+                                fontSize: 14, color: NeuTheme.textPrimary)),
+                        SizedBox(height: 2),
+                        Text('Beep sutil ao mover o foco com o controle',
+                            style: TextStyle(
+                                fontSize: 11.5, color: NeuTheme.textFaint)),
+                      ],
+                    ),
+                  ),
+                  NeuToggle(
+                    oled: settings.oledEnabled,
+                    value: settings.navSounds,
+                    onChanged: (v) =>
+                        context.read<SettingsProvider>().setNavSounds(v),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

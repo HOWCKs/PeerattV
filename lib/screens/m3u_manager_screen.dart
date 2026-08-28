@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/m3u_playlist.dart';
+import '../providers/settings_provider.dart';
+import '../ui/neu.dart';
 import '../utils/haptics.dart';
 import '../widgets/app_snackbars.dart';
 import '../widgets/empty_state.dart';
@@ -67,10 +69,16 @@ class _M3uManagerScreenState extends State<M3uManagerScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: Colors.tealAccent,
-        foregroundColor: Colors.black,
+        backgroundColor: NeuTheme.bg(context.watch<SettingsProvider>().oledEnabled),
+        foregroundColor: NeuTheme.accent2,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: NeuTheme.accent2.withOpacity(0.5)),
+        ),
         icon: const Icon(Icons.add_link_rounded),
-        label: const Text('Adicionar lista'),
+        label: const Text('Adicionar lista',
+            style: TextStyle(fontWeight: FontWeight.bold)),
         onPressed: () => _showAddDialog(context),
       ),
       body: Column(
@@ -265,15 +273,19 @@ class _PlaylistCard extends StatelessWidget {
     final provider = context.watch<M3uPlaylistProvider>();
     final refreshing = provider.isRefreshing(playlist.id);
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    final oled = context.watch<SettingsProvider>().oledEnabled;
+    return NeuBox(
+      oled: oled,
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         onTap: () {
           Haptics.light();
           onOpen();
         },
         child: Padding(
+          padding: EdgeInsets.zero,
           padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -475,20 +487,27 @@ class _PlaylistCard extends StatelessWidget {
               // ===== CTA: onde acessar o conteúdo (affordance clara) =====
               SizedBox(
                 width: double.infinity,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.tealAccent.withOpacity(0.14),
-                    foregroundColor: Colors.tealAccent,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                  ),
+                child: NeuPressable(
+                  oled: oled,
+                  accentBorder: NeuTheme.accent2,
+                  padding: const EdgeInsets.symmetric(vertical: 11),
                   onPressed: () {
                     Haptics.medium();
                     onOpen();
                   },
-                  icon: const Icon(Icons.tv_rounded, size: 18),
-                  label: const Text(
-                    'Ver canais desta lista',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: const [
+                      Icon(Icons.tv_rounded,
+                          size: 18, color: NeuTheme.accent2),
+                      SizedBox(width: 8),
+                      Text(
+                        'Ver canais desta lista',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: NeuTheme.accent2),
+                      ),
+                    ],
                   ),
                 ),
               ),

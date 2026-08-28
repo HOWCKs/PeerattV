@@ -44,6 +44,11 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Cache local completo com timestamp.
   - Fallback automático para dados em cache quando a conexão falhar ou houver degradação em serviços externos.
 
+## Novidades v1.12 — Neumorphic UI
+
+- 🎨 **Design system Neumorphic próprio** (`lib/ui/neu.dart`): botões convexos/côncavos com sombras duplas, cartões flutuantes, campos de entrada com aparência física, ícones em relevo, barras de progresso e interruptores táteis — tudo em dark neumorphism roxo/teal, com variante OLED.
+- Aplicado no: menu principal (tiles em relevo com ícones em poço), folha de Configurações (toggles e slider táteis), tela de ativação (botões e campo de código físicos), Gerenciador de M3U (cartões + CTA), navegador (busca côncava + barra inferior) e player (painel de transporte em relevo).
+
 ## Novidades v1.11 — Patch anti-travamento (buffer watchdog universal)
 
 - 🔧 **Recuperação em 3 níveis para travamentos** (ao vivo **E** VOD):

@@ -10,6 +10,7 @@ import 'providers/m3u_playlist_provider.dart';
 import 'providers/recent_channels_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/license_provider.dart';
+import 'ui/neu.dart';
 import 'screens/main_menu_screen.dart';
 import 'widgets/license_gate.dart';
 
@@ -37,8 +38,8 @@ class PeerattVApp extends StatelessWidget {
               context.read<SettingsProvider>().load();
             });
           }
-          final bg = settings.oledEnabled ? const Color(0xFF000000) : const Color(0xFF121212);
-          final bar = settings.oledEnabled ? const Color(0xFF000000) : const Color(0xFF1E1E1E);
+          final bg = NeuTheme.bg(settings.oledEnabled);
+          final bar = bg;
           return MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(settings.fontScale),
@@ -54,9 +55,7 @@ class PeerattVApp extends StatelessWidget {
                 scaffoldBackgroundColor: bg,
                 appBarTheme: AppBarTheme(backgroundColor: bar, elevation: 0),
                 cardTheme: CardTheme(
-                  color: settings.oledEnabled
-                      ? const Color(0xFF0A0A0A)
-                      : const Color(0xFF1E1E1E),
+                  color: NeuTheme.surface(settings.oledEnabled),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12)),
                 ),

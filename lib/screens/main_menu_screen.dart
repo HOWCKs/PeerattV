@@ -6,9 +6,11 @@ import 'package:provider/provider.dart';
 import '../models/addon.dart';
 import '../providers/addon_provider.dart';
 import '../providers/channel_provider.dart';
+import '../providers/settings_provider.dart';
 import '../providers/license_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/m3u_playlist_provider.dart';
+import '../ui/neu.dart';
 import '../utils/haptics.dart';
 import '../utils/nav_sounds.dart';
 import '../widgets/skeleton.dart';
@@ -146,23 +148,23 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF7C4DFF), Color(0xFF512DA8)],
+          Builder(builder: (context) {
+            final oled = context.watch<SettingsProvider>().oledEnabled;
+            return Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: NeuTheme.surface(oled),
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: NeuTheme.raised(oled, distance: 4, blur: 9),
               ),
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF7C4DFF).withOpacity(0.35),
-                  blurRadius: 18,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: const Icon(Icons.live_tv_rounded, color: Colors.white, size: 26),
-          ),
+              child: EmbossedIcon(
+                icon: Icons.live_tv_rounded,
+                oled: oled,
+                size: 24,
+                color: NeuTheme.accent,
+              ),
+            );
+          }),
           const SizedBox(width: 14),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -443,17 +445,13 @@ class _MenuTileState extends State<MenuTile> {
 
   @override
   Widget build(BuildContext context) {
+    final oled = context.watch<SettingsProvider>().oledEnabled;
     final scale = _focused ? 1.035 : 1.0;
     return AnimatedScale(
       scale: scale,
       duration: const Duration(milliseconds: 140),
       curve: Curves.easeOut,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () {
-          Haptics.light();
-          widget.onTap();
-        },
+      child: Focus(
         onFocusChange: (f) {
           if (f) {
             Haptics.selection();
@@ -461,40 +459,32 @@ class _MenuTileState extends State<MenuTile> {
           }
           setState(() => _focused = f);
         },
-        overlayColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.pressed)
-              ? Colors.white.withOpacity(0.08)
-              : null,
-        ),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: widget.gradient,
-            ),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: _focused ? Colors.white : Colors.white12,
-              width: _focused ? 2 : 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: widget.gradient.first.withOpacity(_focused ? 0.55 : 0.25),
-                blurRadius: _focused ? 24 : 10,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
+        child: NeuPressable(
+          oled: oled,
+          borderRadius: BorderRadius.circular(20),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          accentBorder: _focused ? Colors.white.withOpacity(0.85) : null,
+          onTap: () {
+            Haptics.light();
+            widget.onTap();
+          },
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Row(
                 children: [
-                  Icon(widget.icon, color: Colors.white, size: 30),
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(13),
+                      gradient: NeuTheme.pressedGradient(oled),
+                      border: Border.all(
+                          color: widget.gradient.first.withOpacity(0.55)),
+                    ),
+                    child: Icon(widget.icon, color: Colors.white, size: 26),
+                  ),
                   const Spacer(),
                   if (widget.badge != null)
                     Container(
@@ -533,7 +523,7 @@ class _MenuTileState extends State<MenuTile> {
                   widget.subtitle!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 11.5),
+                  style: TextStyle(color: NeuTheme.textSecondary, fontSize: 11.5),
                 ),
             ],
           ),

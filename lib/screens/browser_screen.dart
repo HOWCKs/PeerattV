@@ -8,6 +8,8 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../providers/browser_provider.dart';
+import '../providers/settings_provider.dart';
+import '../ui/neu.dart';
 import '../widgets/app_snackbars.dart';
 
 /// Navegador integrado do PeerattV.
@@ -434,18 +436,23 @@ class _BrowserScreenState extends State<BrowserScreen> {
           Row(
             children: [
               Expanded(
-                child: TextField(
-                  decoration: InputDecoration(
-                    hintText: 'Pesquisar ou digitar endereço…',
-                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(28),
+                child: NeuField(
+                  oled: context.watch<SettingsProvider>().oledEnabled,
+                  borderRadius: BorderRadius.circular(28),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  child: TextField(
+                    style: const TextStyle(color: NeuTheme.textPrimary),
+                    decoration: const InputDecoration(
+                      hintText: 'Pesquisar ou digitar endereço…',
+                      hintStyle: TextStyle(color: NeuTheme.textFaint),
+                      prefixIcon:
+                          Icon(Icons.search_rounded, size: 20, color: NeuTheme.textFaint),
+                      border: InputBorder.none,
+                      isDense: true,
                     ),
-                    isDense: true,
-                    filled: true,
-                    fillColor: Colors.white.withOpacity(0.05),
+                    onSubmitted: _navigate,
                   ),
-                  onSubmitted: _navigate,
                 ),
               ),
               const SizedBox(width: 8),
@@ -684,10 +691,17 @@ class _BrowserScreenState extends State<BrowserScreen> {
   // ---------------------------------------------------------------------------
 
   Widget _bottomNav(WebViewController controller) {
+    final oled = context.watch<SettingsProvider>().oledEnabled;
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF161616),
-        border: Border(top: BorderSide(color: Colors.white.withOpacity(0.08))),
+        color: NeuTheme.bg(oled),
+        boxShadow: [
+          BoxShadow(
+            color: NeuTheme.darkShadow(oled),
+            offset: const Offset(0, -3),
+            blurRadius: 8,
+          ),
+        ],
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
