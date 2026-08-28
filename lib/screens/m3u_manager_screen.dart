@@ -7,8 +7,6 @@ import '../ui/neu.dart';
 import '../utils/haptics.dart';
 import '../widgets/app_snackbars.dart';
 import '../widgets/empty_state.dart';
-import 'addons_screen.dart';
-import '../providers/addon_provider.dart';
 import '../providers/m3u_playlist_provider.dart';
 import 'm3u_channel_browser_screen.dart';
 
@@ -34,7 +32,6 @@ class _M3uManagerScreenState extends State<M3uManagerScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<M3uPlaylistProvider>();
-    final addonProvider = context.watch<AddonProvider>();
     final playlists = provider.playlists;
 
     return Scaffold(
@@ -123,7 +120,6 @@ class _M3uManagerScreenState extends State<M3uManagerScreen> {
                       final playlist = playlists[index];
                       return _PlaylistCard(
                         playlist: playlist,
-                        addonName: _addonNameFor(addonProvider, playlist),
                         onOpen: () {
                           Navigator.push(
                             context,
@@ -141,11 +137,6 @@ class _M3uManagerScreenState extends State<M3uManagerScreen> {
     );
   }
 
-  String? _addonNameFor(AddonProvider addonProvider, M3uPlaylist playlist) {
-    final addonId = playlist.addonId;
-    if (addonId == null) return null;
-    return addonProvider.byId(addonId)?.name;
-  }
 
   Widget _buildEmpty(BuildContext context) {
     return Center(
@@ -161,11 +152,8 @@ class _M3uManagerScreenState extends State<M3uManagerScreen> {
               message: 'Adicione uma playlist por URL (.m3u/.m3u8) ou '
                   'instale add-ons no catálogo — os canais aparecem aqui '
                   'com categorias.',
-              actionLabel: 'Instalar add-ons do catálogo',
-              onAction: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const AddonsScreen()),
-              ),
+              actionLabel: 'Adicionar lista agora',
+              onAction: () => _showAddDialog(context),
             ),
           ],
         ),
@@ -448,8 +436,7 @@ class _PlaylistCard extends StatelessWidget {
                         : Colors.white24,
                   ),
                   if (playlist.isFromAddon)
-                    _badge('Add-on: ${addonName ?? 'externo'}',
-                        color: Colors.deepOrangeAccent),
+                    _badge('via add-on', color: Colors.deepOrangeAccent),
                   if (playlist.lastUpdated != null)
                     _badge('Atualizada ${_ago(playlist.lastUpdated!)}',
                         color: Colors.blueGrey),

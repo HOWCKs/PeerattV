@@ -44,6 +44,13 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Cache local completo com timestamp.
   - Fallback automático para dados em cache quando a conexão falhar ou houver degradação em serviços externos.
 
+## Novidades v1.13 — Neumorphic refinado + foco no essencial
+
+- ✨ **Botões físicos aprimorados**: afundam de verdade ao toque — **scale 0.96** + sombra **inset** (invertida para dentro) + gradiente côncavo. Soltou? Volta a flutuar.
+- 🔤 **Ícones lineares em relevo**: traço fino (outline) com realce claro em cima e sombra escura embaixo — aparência de ícone gravado na superfície.
+- 🧹 **Add-ons e Navegador removidos** — foco total na experiência IPTV: TV ao Vivo, Listas M3U, VOD, EPG, Favoritos e Player.
+- Neumorphic aplicado em toda a interface restante.
+
 ## Novidades v1.12 — Neumorphic UI
 
 - 🎨 **Design system Neumorphic próprio** (`lib/ui/neu.dart`): botões convexos/côncavos com sombras duplas, cartões flutuantes, campos de entrada com aparência física, ícones em relevo, barras de progresso e interruptores táteis — tudo em dark neumorphism roxo/teal, com variante OLED.

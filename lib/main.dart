@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
-import 'providers/addon_provider.dart';
 import 'providers/channel_provider.dart';
 import 'providers/epg_provider.dart';
 import 'providers/favorites_provider.dart';
@@ -77,7 +76,6 @@ class PeerattVApp extends StatelessWidget {
       ChangeNotifierProvider(create: (_) => RecentChannelsProvider()),
       ChangeNotifierProvider(create: (_) => EpgProvider()),
       ChangeNotifierProvider(create: (_) => M3uPlaylistProvider()),
-      ChangeNotifierProvider(create: (_) => AddonProvider()),
     ];
   }
 }

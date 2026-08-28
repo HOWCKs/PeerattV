@@ -118,7 +118,9 @@ class NeuBox extends StatelessWidget {
   }
 }
 
-/// Botão neumórfico: convexo em repouso, côncavo quando pressionado.
+/// Botão neumórfico físico: convexo em repouso (sombra escura + realce
+/// claro) e que **afunda ao toque** — inverte para sombra inset + scale
+/// (0.96), imitando um botão físico sendo pressionado.
 class NeuPressable extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -127,6 +129,8 @@ class NeuPressable extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final bool enabled;
   final Color? accentBorder;
+  /// Escala aplicada no toque (efeito físico de afundar).
+  final double pressedScale;
 
   const NeuPressable({
     super.key,
@@ -137,54 +141,83 @@ class NeuPressable extends StatefulWidget {
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     this.enabled = true,
     this.accentBorder,
+    this.pressedScale = 0.96,
   });
 
   @override
   State<NeuPressable> createState() => _NeuPressableState();
 }
 
-class _NeuPressableState extends State<NeuPressable> {
+class _NeuPressableState extends State<NeuPressable>
+    with SingleTickerProviderStateMixin {
   bool _pressed = false;
+
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 120),
+    value: 1,
+  );
+  late final Animation<double> _scale = Tween(
+    begin: widget.pressedScale,
+    end: 1.0,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+
+  void _setPressed(bool p) {
+    if (!widget.enabled || _pressed == p) return;
+    setState(() => _pressed = p);
+    p ? _controller.animateTo(0) : _controller.animateTo(1);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final oled = widget.oled;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTapDown: widget.enabled ? (_) => setState(() => _pressed = true) : null,
-      onTapCancel: () => setState(() => _pressed = false),
-      onTapUp: (_) => setState(() => _pressed = false),
-      onTap: widget.enabled
-          ? () {
-              widget.onTap?.call();
-            }
-          : null,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 110),
-        curve: Curves.easeOut,
-        decoration: BoxDecoration(
-          color: NeuTheme.surface(oled),
-          borderRadius: widget.borderRadius,
-          gradient: _pressed ? NeuTheme.pressedGradient(oled) : null,
-          border: widget.accentBorder != null
-              ? Border.all(color: widget.accentBorder!, width: 1.2)
-              : Border.all(color: Colors.white.withOpacity(0.04)),
-          boxShadow: _pressed || !widget.enabled
-              ? null
-              : NeuTheme.raised(oled, distance: 4, blur: 9),
+      onTapDown: widget.enabled ? (_) => _setPressed(true) : null,
+      onTapCancel: () => _setPressed(false),
+      onTapUp: (_) => _setPressed(false),
+      onTap: widget.enabled ? () => widget.onTap?.call() : null,
+      child: ScaleTransition(
+        scale: _scale,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 110),
+          curve: Curves.easeOut,
+          decoration: BoxDecoration(
+            color: NeuTheme.surface(oled),
+            borderRadius: widget.borderRadius,
+            gradient: _pressed ? NeuTheme.pressedGradient(oled) : null,
+            border: widget.accentBorder != null
+                ? Border.all(color: widget.accentBorder!, width: 1.2)
+                : Border.all(color: Colors.white.withOpacity(0.04)),
+            boxShadow: _pressed || !widget.enabled
+                ? [
+                    // Sombra INSET simulada: escura por dentro das bordas
+                    BoxShadow(
+                      color: NeuTheme.darkShadow(oled),
+                      offset: const Offset(2, 2),
+                      blurRadius: 6,
+                      spreadRadius: -2,
+                      inset: true,
+                    ),
+                    BoxShadow(
+                      color: NeuTheme.lightShadow(oled),
+                      offset: const Offset(-2, -2),
+                      blurRadius: 6,
+                      spreadRadius: -2,
+                      inset: true,
+                    ),
+                  ]
+                : NeuTheme.raised(oled, distance: 4, blur: 9),
+          ),
+          padding: widget.padding,
+          child: widget.child,
         ),
-        padding: widget.padding,
-        child: _pressed
-            ? Container(
-                decoration: BoxDecoration(
-                  borderRadius: widget.borderRadius,
-                  border: Border.all(
-                    color: Colors.white.withOpacity(0.03),
-                  ),
-                ),
-                child: widget.child,
-              )
-            : widget.child,
       ),
     );
   }

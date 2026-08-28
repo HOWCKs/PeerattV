@@ -16,7 +16,6 @@ void main() {
     expect(find.text('PeerattV'), findsOneWidget);
     expect(find.text('TV ao Vivo'), findsOneWidget);
     expect(find.text('Listas M3U'), findsOneWidget);
-    expect(find.text('Add-ons'), findsOneWidget);
     expect(find.text('Favoritos'), findsOneWidget);
     expect(find.text('Sobre'), findsOneWidget);
   });

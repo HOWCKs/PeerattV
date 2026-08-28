@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/settings_provider.dart';
+import '../ui/engraved_icon.dart';
 import '../ui/neu.dart';
 import '../utils/haptics.dart';
 
@@ -65,8 +66,9 @@ class SettingsSheet extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
-                  EmbossedIcon(
-                      icon: Icons.vibration_rounded, oled: settings.oledEnabled),
+                  EngravedIcon(
+                      icon: Icons.vibration_outlined,
+                      oled: settings.oledEnabled),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -103,8 +105,8 @@ class SettingsSheet extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
-                  EmbossedIcon(
-                      icon: Icons.dark_mode_rounded,
+                  EngravedIcon(
+                      icon: Icons.dark_mode_outlined,
                       oled: settings.oledEnabled,
                       color: NeuTheme.accent2),
                   const SizedBox(width: 12),
@@ -141,8 +143,8 @@ class SettingsSheet extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      EmbossedIcon(
-                          icon: Icons.text_fields_rounded,
+                      EngravedIcon(
+                          icon: Icons.text_fields_outlined,
                           oled: settings.oledEnabled,
                           color: Colors.lightBlueAccent),
                       const SizedBox(width: 12),
@@ -180,8 +182,8 @@ class SettingsSheet extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
-                  EmbossedIcon(
-                      icon: Icons.volume_up_rounded,
+                  EngravedIcon(
+                      icon: Icons.volume_up_outlined,
                       oled: settings.oledEnabled,
                       color: Colors.amberAccent),
                   const SizedBox(width: 12),

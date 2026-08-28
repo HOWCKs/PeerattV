@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/addon.dart';
-import '../providers/addon_provider.dart';
 import '../providers/channel_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/license_provider.dart';
@@ -13,9 +11,7 @@ import '../ui/neu.dart';
 import '../utils/haptics.dart';
 import '../utils/nav_sounds.dart';
 import '../widgets/skeleton.dart';
-import 'addons_screen.dart';
 import 'settings_sheet.dart';
-import 'browser_screen.dart';
 import 'favorites_screen.dart';
 import 'home_screen.dart';
 import 'm3u_channel_browser_screen.dart';
@@ -52,15 +48,8 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
       unawaited(channelProvider.loadChannels());
     }
 
-    final addonProvider = context.read<AddonProvider>();
-    await addonProvider.load();
-
-    if (!mounted) return;
     final m3uProvider = context.read<M3uPlaylistProvider>();
     await m3uProvider.loadPlaylists();
-
-    if (!mounted) return;
-    await _syncAddonsWithPlaylists(addonProvider, m3uProvider);
 
     // Auto-refresh de listas desatualizadas (> 6h) em background.
     if (!mounted) return;
@@ -74,36 +63,6 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
     }
   }
 
-  /// Garante que cada add-on habilitado tenha sua lista M3U correspondente,
-  /// e que add-ons desabilitados/desinstalados não alimentem o app.
-  Future<void> _syncAddonsWithPlaylists(
-    AddonProvider addonProvider,
-    M3uPlaylistProvider m3uProvider,
-  ) async {
-    final installedPlaylistAddons = addonProvider.installed
-        .where((a) => a.type == AddonType.playlist)
-        .toList();
-
-    for (final addon in installedPlaylistAddons) {
-      final playlist = m3uProvider.playlistById('addon:${addon.id}');
-      final needsUpsert = playlist == null ||
-          playlist.url != addon.url ||
-          playlist.enabled != addon.enabled ||
-          playlist.name != addon.name;
-      if (needsUpsert) {
-        await m3uProvider.upsertFromAddon(addon);
-      }
-    }
-
-    // Remove listas de add-ons desinstalados.
-    final addonIds = addonProvider.installed.map((a) => a.id).toSet();
-    for (final p in m3uProvider.playlists) {
-      final pid = p.addonId;
-      if (pid != null && !addonIds.contains(pid)) {
-        await m3uProvider.removeAddonPlaylist(pid);
-      }
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -156,8 +115,8 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: NeuTheme.raised(oled, distance: 4, blur: 9),
               ),
-              child: EmbossedIcon(
-                icon: Icons.live_tv_rounded,
+              child: EngravedIcon(
+                icon: Icons.live_tv_outlined,
                 oled: oled,
                 size: 24,
                 color: NeuTheme.accent,
@@ -300,34 +259,12 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
           );
         },
       ),
-      Consumer<AddonProvider>(
-        builder: (context, provider, _) {
-          final count = provider.installed.length;
-          return MenuTile(
-            icon: Icons.extension_rounded,
-            title: 'Add-ons',
-            subtitle: count == 0
-                ? 'Instale listas e repositórios'
-                : '$count instalado${count > 1 ? 's' : ''}',
-            gradient: const [Color(0xFFEF6C00), Color(0xFFBF360C)],
-            badge: count == 0 ? 'Novo' : null,
-            onTap: () => _push(context, const AddonsScreen()),
-          );
-        },
-      ),
       MenuTile(
         icon: Icons.favorite_rounded,
         title: 'Favoritos',
         subtitle: 'Seus canais salvos',
         gradient: const [Color(0xFFD81B60), Color(0xFF880E4F)],
         onTap: () => _push(context, const FavoritesScreen()),
-      ),
-      MenuTile(
-        icon: Icons.public_rounded,
-        title: 'Navegador',
-        subtitle: 'Sites, streaming e pesquisas',
-        gradient: const [Color(0xFF0288D1), Color(0xFF01579B)],
-        onTap: () => _push(context, const BrowserScreen()),
       ),
       MenuTile(
         icon: Icons.grid_view_rounded,
