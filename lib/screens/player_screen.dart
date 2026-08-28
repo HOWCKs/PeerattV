@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:provider/provider.dart';
 import '../models/enriched_channel.dart';
 import '../models/stream.dart';
@@ -33,6 +34,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
+    WakelockPlus.enable();
     _currentChannel = widget.enrichedChannel;
     _initStream();
     _registerRecent();
@@ -130,6 +132,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _hasError = true;
       _errorMessage = error;
     });
+  }
+
+  @override
+  void dispose() {
+    WakelockPlus.disable();
+    super.dispose();
   }
 
   @override

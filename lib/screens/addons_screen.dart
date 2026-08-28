@@ -7,6 +7,8 @@ import '../providers/addon_provider.dart';
 import '../providers/m3u_playlist_provider.dart';
 import '../services/kodi_addon_analyzer.dart';
 import '../services/addon_service.dart';
+import '../providers/settings_provider.dart';
+import '../ui/neu.dart';
 import '../widgets/app_snackbars.dart';
 import '../widgets/empty_state.dart';
 import '../services/kodi_repo_service.dart';
@@ -814,7 +816,10 @@ class _CatalogCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    final oled = context.watch<SettingsProvider>().oledEnabled;
+    return NeuBox(
+      oled: oled,
+      padding: EdgeInsets.zero,
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: entry.community ? const Color(0xFF33261A) : const Color(0xFF263238),
@@ -858,13 +863,19 @@ class _CatalogCard extends StatelessWidget {
         isThreeLine: true,
         trailing: installed
             ? const Icon(Icons.check_circle, color: Colors.tealAccent)
-            : FilledButton.tonal(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.deepOrange.withOpacity(0.16),
-                  foregroundColor: Colors.deepOrangeAccent,
+            : NeuPressable(
+                oled: context.watch<SettingsProvider>().oledEnabled,
+                accentBorder: NeuTheme.accent.withOpacity(0.6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                onTap: () => _install(context),
+                child: const Text(
+                  'Instalar',
+                  style: TextStyle(
+                      color: Colors.deepOrangeAccent,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12.5),
                 ),
-                onPressed: () => _install(context),
-                child: const Text('Instalar'),
               ),
       ),
     );
@@ -1060,36 +1071,62 @@ class _ReposTab extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Repositórios no estilo Kodi: informe a URL de um manifest '
-                  '(addons.json) ou de um arquivo M3U e instale o conteúdo.',
-                  style: const TextStyle(fontSize: 12, color: Colors.white54),
+          child: NeuBox(
+            oled: context.watch<SettingsProvider>().oledEnabled,
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              children: [
+                const EmbossedIcon(
+                    icon: Icons.info_outline_rounded,
+                    oled: false,
+                    size: 18,
+                    color: NeuTheme.accent),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Repositórios no estilo Kodi: informe a URL de um manifest '
+                    '(addons.json) ou de um arquivo M3U e instale o conteúdo.',
+                    style: const TextStyle(
+                        fontSize: 12, color: NeuTheme.textSecondary),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: SizedBox(
             width: double.infinity,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.deepOrange,
-                foregroundColor: Colors.white,
-              ),
-              icon: provider.busy
-                  ? const SizedBox(
+            child: NeuPressable(
+              oled: context.watch<SettingsProvider>().oledEnabled,
+              accentBorder: NeuTheme.accent,
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              onTap: provider.busy ? null : () => _addRepo(context),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (provider.busy)
+                    const SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: NeuTheme.accent),
                     )
-                  : const Icon(Icons.add_link_rounded),
-              label: Text(provider.busy ? 'Baixando repositório…' : 'Adicionar repositório'),
-              onPressed: provider.busy ? null : () => _addRepo(context),
+                  else
+                    const Icon(Icons.add_link_rounded,
+                        color: NeuTheme.accent),
+                  const SizedBox(width: 10),
+                  Text(
+                    provider.busy
+                        ? 'Baixando repositório…'
+                        : 'Adicionar repositório',
+                    style: const TextStyle(
+                        color: NeuTheme.accent,
+                        fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1329,15 +1366,18 @@ class _RepoCard extends StatelessWidget {
                       ),
                       trailing: installedIds.contains(addon.id)
                           ? const Icon(Icons.check_circle, color: Colors.tealAccent, size: 20)
-                          : FilledButton.tonal(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Colors.deepOrange.withOpacity(0.16),
-                                foregroundColor: Colors.deepOrangeAccent,
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                minimumSize: const Size(0, 32),
-                              ),
-                              onPressed: () => AddonInstaller.install(context, addon),
-                              child: const Text('Instalar', style: TextStyle(fontSize: 12)),
+                          : NeuPressable(
+                              oled: context.watch<SettingsProvider>().oledEnabled,
+                              accentBorder: NeuTheme.accent.withOpacity(0.6),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 7),
+                              onTap: () =>
+                                  AddonInstaller.install(context, addon),
+                              child: const Text('Instalar',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.deepOrangeAccent,
+                                      fontWeight: FontWeight.bold)),
                             ),
                     ),
                 ],
