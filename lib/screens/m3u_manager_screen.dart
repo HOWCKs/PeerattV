@@ -277,17 +277,14 @@ class _PlaylistCard extends StatelessWidget {
     return NeuBox(
       oled: oled,
       borderRadius: BorderRadius.circular(16),
-      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () {
           Haptics.light();
           onOpen();
         },
-        child: Padding(
-          padding: EdgeInsets.zero,
-          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-          child: Column(
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // ===== Cabeçalho: identidade + ações =====
@@ -491,7 +488,7 @@ class _PlaylistCard extends StatelessWidget {
                   oled: oled,
                   accentBorder: NeuTheme.accent2,
                   padding: const EdgeInsets.symmetric(vertical: 11),
-                  onPressed: () {
+                  onTap: () {
                     Haptics.medium();
                     onOpen();
                   },
@@ -513,7 +510,6 @@ class _PlaylistCard extends StatelessWidget {
               ),
             ],
           ),
-        ),
       ),
     );
   }

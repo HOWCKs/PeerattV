@@ -71,8 +71,8 @@ class NeuTheme {
   static const Color accent2 = Color(0xFF00E5CC); // teal
   static const Color danger = Color(0xFFFF5370);
   static const Color textPrimary = Color(0xFFF2F2F6);
-  static Color textSecondary = Colors.white70;
-  static Color textFaint = Colors.white38;
+  static const Color textSecondary = Colors.white70;
+  static const Color textFaint = Colors.white38;
 }
 
 /// Cartão/bloco em relevo (convexo).

@@ -126,7 +126,7 @@ class ActivationScreen extends StatelessWidget {
                       oled: false,
                       accentBorder: const Color(0xFF25D366),
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      onPressed: () {
+                      onTap: () {
                         Haptics.medium();
                         _openWhatsApp(
                             context,
@@ -207,7 +207,7 @@ class _StatusCard extends StatelessWidget {
                 oled: false,
                 accentBorder: NeuTheme.accent2,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                onPressed: () async {
+                onTap: () async {
                   Haptics.medium();
                   await context.read<LicenseProvider>().startTrial();
                   if (context.mounted) {
@@ -307,13 +307,6 @@ class _StatusCard extends StatelessWidget {
     );
   }
 
-  BoxDecoration _cardDecoration({Color? border}) => BoxDecoration(
-        color: Colors.white.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-            color: border?.withOpacity(0.4) ??
-                Colors.white.withOpacity(0.1)),
-      );
 }
 
 // ---------------------------------------------------------------------------
@@ -382,7 +375,7 @@ class _CodeEntryState extends State<_CodeEntry> {
                 accentBorder: NeuTheme.accent,
                 padding: const EdgeInsets.symmetric(
                     vertical: 12, horizontal: 16),
-                onPressed: () async {
+                onTap: () async {
                   Haptics.medium();
                   final code = _controller.text.trim();
                   if (code.isEmpty) return;
