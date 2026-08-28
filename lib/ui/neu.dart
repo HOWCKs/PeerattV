@@ -196,27 +196,24 @@ class _NeuPressableState extends State<NeuPressable>
                 ? Border.all(color: widget.accentBorder!, width: 1.2)
                 : Border.all(color: Colors.white.withOpacity(0.04)),
             boxShadow: _pressed || !widget.enabled
-                ? [
-                    // Sombra INSET simulada: escura por dentro das bordas
-                    BoxShadow(
-                      color: NeuTheme.darkShadow(oled),
-                      offset: const Offset(2, 2),
-                      blurRadius: 6,
-                      spreadRadius: -2,
-                      inset: true,
-                    ),
-                    BoxShadow(
-                      color: NeuTheme.lightShadow(oled),
-                      offset: const Offset(-2, -2),
-                      blurRadius: 6,
-                      spreadRadius: -2,
-                      inset: true,
-                    ),
-                  ]
+                ? null // inset simulado pelo gradiente pressionado
                 : NeuTheme.raised(oled, distance: 4, blur: 9),
           ),
           padding: widget.padding,
-          child: widget.child,
+          child: _pressed
+              ? Container(
+                  decoration: BoxDecoration(
+                    borderRadius: widget.borderRadius,
+                    border: Border.fromBorderSide(
+                      BorderSide(
+                        color: NeuTheme.darkShadow(oled),
+                        width: 1.4,
+                      ),
+                    ),
+                  ),
+                  child: widget.child,
+                )
+              : widget.child,
         ),
       ),
     );
