@@ -8,6 +8,7 @@ import '../providers/settings_provider.dart';
 import '../providers/license_provider.dart';
 import '../providers/m3u_playlist_provider.dart';
 import '../ui/engraved_icon.dart';
+import 'where_to_watch_screen.dart';
 import '../ui/neu.dart';
 import '../utils/haptics.dart';
 import '../utils/nav_sounds.dart';
@@ -273,6 +274,13 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
         subtitle: 'Navegue pelos canais das suas M3U',
         gradient: const [Color(0xFF1E88E5), Color(0xFF0D47A1)],
         onTap: () => _push(context, const M3uChannelBrowserScreen()),
+      ),
+      MenuTile(
+        icon: Icons.play_circle_outline_rounded,
+        title: 'Onde Assistir',
+        subtitle: 'Filmes e séries nos streamings',
+        gradient: const [Color(0xFF00897B), Color(0xFF004D40)],
+        onTap: () => _push(context, const WhereToWatchScreen()),
       ),
       MenuTile(
         icon: Icons.info_outline_rounded,

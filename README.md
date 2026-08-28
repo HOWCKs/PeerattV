@@ -44,6 +44,14 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Cache local completo com timestamp.
   - Fallback automático para dados em cache quando a conexão falhar ou houver degradação em serviços externos.
 
+## Novidades v1.14 — Seção "Onde Assistir" (Watchmode)
+
+- 🎬 **Nova seção no menu**: busque qualquer filme ou série e descubra **em quais serviços** está disponível (Netflix, Prime Video, Disney+, Globoplay…), com **link direto** para abrir.
+- Metadados completos: nota, ano, duração e sinopse.
+- Fontes deduplicadas por serviço e agrupadas por tipo: Assinatura / Grátis / Alugar / Comprar.
+- Integração via **Watchmode API** (região BRA) com atribuição visível na tela.
+- Constante da chave em `lib/services/watchmode_service.dart` → `WatchmodeConfig.apiKey`.
+
 ## Novidades v1.13 — Neumorphic refinado + foco no essencial
 
 - ✨ **Botões físicos aprimorados**: afundam de verdade ao toque — **scale 0.96** + sombra **inset** (invertida para dentro) + gradiente côncavo. Soltou? Volta a flutuar.
