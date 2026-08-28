@@ -63,7 +63,7 @@ class NeuTheme {
         end: Alignment.bottomRight,
         colors: oled
             ? const [Color(0xFF050508), Color(0xFF16161D)]
-            : const [Color(0xFF191A21), const Color(0xFF2B2C35)],
+            : const [Color(0xFF191A21), Color(0xFF2B2C35)],
       );
 
   // ---- Identidade ----------------------------------------------------------
