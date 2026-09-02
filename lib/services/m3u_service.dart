@@ -10,6 +10,7 @@ import 'dart:io' show GZipCodec;
 import '../models/addon.dart';
 import '../models/m3u_channel.dart';
 import 'kodi_repo_service.dart';
+import 'm3u_isolate_parser.dart';
 import 'm3u_parser_service.dart';
 
 class M3uFetchResult {
@@ -70,10 +71,13 @@ class M3uService {
         error: 'Conteúdo não reconhecido como lista M3U (#EXTM3U/#EXTINF ausente).',
       );
     }
-    return M3uFetchResult(
-      ok: true,
-      parsed: M3uParserService.parse(body, playlistId: playlistId, playlistName: playlistName),
+    // Listas grandes: parse em isolate para não travar a UI.
+    final parsed = await M3uIsolateParser.parse(
+      body,
+      playlistId: playlistId,
+      playlistName: playlistName,
     );
+    return M3uFetchResult(ok: true, parsed: parsed);
   }
 
   /// Baixa um repositório de add-ons. Aceita:

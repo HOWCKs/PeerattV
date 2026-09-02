@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
 import '../models/stream.dart';
+import '../services/playback_guard.dart';
 import '../utils/player_error_helper.dart';
 
 enum PlayerAspectRatioMode {
@@ -56,15 +57,9 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   String? _errorMessage;
   bool _isBuffering = false;
 
-  // ---- Recuperação automática (live E VOD) ----
-  Timer? _liveWatchdog;
-  int _liveRetries = 0;
-  static const int _maxLiveRetries = 5;
-
-  // Histórico de posição p/ detectar travamento real (posição parada
-  // enquanto deveria estar tocando).
-  final List<int> _positionHistory = [];
-  DateTime? _stallSince;
+  // ---- PlaybackGuard v2: resiliência multi-camada ----
+  PlaybackGuard? _guard;
+  String? _recoveryStage;
 
   /// Watchdog universal: roda para LIVE e VOD.
   ///
@@ -72,81 +67,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   /// Nível 2 (médio): parado com buffering por >12s → seek mínimo que força
   ///   o demux a retomar (VOD) ou volta à borda (live).
   /// Nível 3 (peso): parado por >25s → reload completo do stream.
-  void _startLiveWatchdog() {
-    _liveWatchdog?.cancel();
-    _liveWatchdog = Timer.periodic(const Duration(seconds: 2), (_) {
-      final controller = _videoController;
-      if (!mounted || controller == null || _hasError || !_isInitialized) {
-        return;
-      }
-      final v = controller.value;
-
-      // Histórico de posição (últimas 4 leituras = ~8s)
-      _positionHistory.add(v.position.inMilliseconds);
-      if (_positionHistory.length > 4) _positionHistory.removeAt(0);
-
-      // Usuário pausou de propósito? Não interferir.
-      if (!v.isPlaying && !v.isBuffering && v.position.inMilliseconds > 0) {
-        // Pausa manual não tem como distinguir de stall leve com certeza;
-        // só recuperamos quando há buffering envolvido (indicativo de stall).
-      }
-
-      final stalled = _positionHistory.length >= 4 &&
-          _positionHistory.first == _positionHistory.last;
-
-      if (!stalled) {
-        _stallSince = null;
-        return;
-      }
-      _stallSince ??= DateTime.now();
-      final stalledFor = DateTime.now().difference(_stallSince!);
-
-      // ---- Nível 1: retomar play (recupera stalls de <1s comuns) ----
-      if (stalledFor < const Duration(seconds: 6)) {
-        if (!v.isPlaying && !v.isBuffering) {
-          controller.play();
-        }
-        return;
-      }
-
-      // ---- Nível 2: nudge (6–20s parado) ----
-      if (stalledFor < const Duration(seconds: 20)) {
-        if (widget.isLive) {
-          _recoverLive();
-        } else {
-          // Seek mínimo de 250ms força o pipeline a reacordar.
-          final target = v.position + const Duration(milliseconds: 250);
-          controller.seekTo(
-              target > v.duration ? v.duration : target);
-        }
-        _stallSince = DateTime.now(); // reinicia janela
-        return;
-      }
-
-      // ---- Nível 3: reload (20s+) ----
-      _stallSince = null;
-      _positionHistory.clear();
-      _reloadLive(); // reload completo (serve para live e VOD)
-    });
-  }
-
-  Future<void> _recoverLive() async {
-    final controller = _videoController;
-    if (controller == null || !mounted) return;
-    try {
-      // Borda ao vivo = fim do que está bufferizado (ou duração).
-      final v = controller.value;
-      final edge = v.buffered.isNotEmpty
-          ? v.buffered.last.end
-          : v.duration;
-      await controller.seekTo(edge);
-      await controller.play();
-    } catch (_) {}
-  }
-
   Future<void> _reloadLive() async {
-    if (_liveRetries >= _maxLiveRetries) return;
-    _liveRetries++;
     final url = widget.stream.url;
     final headers = <String, String>{};
     if (widget.stream.userAgent != null) {
@@ -163,7 +84,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
       _isInitialized = false;
       _isBuffering = true;
     });
-    await Future.delayed(const Duration(milliseconds: 1500));
+    await Future.delayed(const Duration(milliseconds: 1200));
     if (!mounted) return;
     try {
       final uri = Uri.parse(url);
@@ -174,6 +95,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
       await controller.initialize();
       if (!mounted) return;
       _createChewieController();
+      _guard?.attach(controller, isLive: widget.isLive);
       setState(() {
         _isInitialized = true;
         _isBuffering = false;
@@ -191,6 +113,24 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   @override
   void initState() {
     super.initState();
+    _guard = PlaybackGuard(
+      onStage: (stage) {
+        if (mounted) setState(() => _recoveryStage = stage);
+      },
+      onRecovery: (level) {
+        if (mounted) setState(() => _isBuffering = true);
+      },
+      onFatal: (message) {
+        if (mounted) {
+          setState(() {
+            _hasError = true;
+            _errorMessage = message;
+            _isBuffering = false;
+          });
+          widget.onError?.call(message);
+        }
+      },
+    );
     _initializePlayer();
   }
 
@@ -199,13 +139,10 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isLive != widget.isLive) {
       if (widget.isLive) {
-        _startLiveWatchdog();
       } else {
-        _liveWatchdog?.cancel();
+        _guard?.detach();
       }
     }
-    _positionHistory.clear();
-    _stallSince = null;
     if (oldWidget.stream.url != widget.stream.url) {
       _disposeControllers();
       _initializePlayer();
@@ -226,7 +163,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
 
   @override
   void dispose() {
-    _liveWatchdog?.cancel();
+    _guard?.detach();
     _disposeControllers();
     super.dispose();
   }
@@ -277,11 +214,6 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
         if (value.hasError) {
           final raw = value.errorDescription ?? 'Erro desconhecido no player';
           if (!_hasError) {
-            if (widget.isLive && _liveRetries < _maxLiveRetries) {
-              _hasError = false; // recuperação silenciosa
-              _reloadLive();
-              return;
-            }
             final friendly = friendlyPlayerError(raw);
             final detail = compactTechnicalDetail(raw);
             setState(() {
@@ -306,7 +238,6 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
       if (!mounted) return;
 
       _createChewieController();
-      _startLiveWatchdog();
 
       setState(() {
         _isInitialized = true;
@@ -329,7 +260,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     final double targetRatio = widget.aspectRatioMode.ratio ??
         (_videoController!.value.aspectRatio > 0 ? _videoController!.value.aspectRatio : 16 / 9);
 
-    _liveWatchdog?.cancel();
+    _guard?.detach();
     _chewieController = ChewieController(
       videoPlayerController: _videoController!,
       autoPlay: true,

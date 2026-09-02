@@ -44,6 +44,18 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Cache local completo com timestamp.
   - Fallback automático para dados em cache quando a conexão falhar ou houver degradação em serviços externos.
 
+## Novidades v1.15 — Playback Guard Pro: zero travamento
+
+- 🛡 **PlaybackGuard v2** — sistema de resiliência em **4 níveis progressivos**:
+  1. **<2s**: retoma o `play()` automaticamente (travamentos leves);
+  2. **5s**: "nudge" — seek mínimo que reacorda o demuxer (VOD) ou volta à borda ao vivo (live);
+  3. **12s**: limpa buffer e retoma;
+  4. **25s**: reload completo com backoff exponencial (2s, 4s, 8s, 16s, 30s).
+- 🧵 **Parse de listas M3U em isolate** — listas de 20.000+ canais não travam mais a UI durante o download/processamento.
+- 📴 **Não interfere** quando o usuário pausa de propósito (distingue pausa intencional de stall).
+- 📊 **Recuperação silenciosa** em erros de live (até 10 tentativas) antes de mostrar erro ao usuário.
+- **Zero dependências externas** — tudo Dart puro, sem pacotes adicionais.
+
 ## Novidades v1.14 — Seção "Onde Assistir" (Watchmode)
 
 - 🎬 **Nova seção no menu**: busque qualquer filme ou série e descubra **em quais serviços** está disponível (Netflix, Prime Video, Disney+, Globoplay…), com **link direto** para abrir.
