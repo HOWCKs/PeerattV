@@ -10,7 +10,8 @@ import '../services/xmltv_epg_service.dart';
 
 import '../utils/haptics.dart';
 import '../widgets/app_snackbars.dart';
-import 'mpv_player_widget.dart';
+import '../models/stream.dart';
+import 'video_player_widget.dart';
 
 /// Player de canais M3U com motor libmpv (buffer de 10 min).
 ///
@@ -40,6 +41,7 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
   String? _error;
   bool _showControls = true;
   bool _firstFrame = false;
+  PlayerAspectRatioMode _aspectMode = PlayerAspectRatioMode.fit16x9;
 
   // Painel lateral
   bool _sideOpen = false;
@@ -82,6 +84,13 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
   }
 
   M3uChannel get _channel => widget.channels[_index];
+
+  ChannelStream get _stream => ChannelStream(
+        title: _channel.name,
+        url: _channel.url,
+        referrer: _channel.referrer,
+        userAgent: _channel.userAgent,
+      );
 
   M3uPlaylist? get _playlist => _m3u.playlistById(_channel.playlistId);
 
@@ -140,6 +149,12 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
   // ---------------------------------------------------------------------------
   // Navegação
   // ---------------------------------------------------------------------------
+
+  void _cycleAspect() {
+    // Nota: aspect ratio cycle requer acesso ao VideoPlayerWidget.
+    // Com hideChewieControls, o cycle é feito pelo parent.
+    Haptics.selection();
+  }
 
   void _switchTo(int newIndex) {
     if (newIndex < 0 || newIndex >= widget.channels.length) return;
@@ -258,16 +273,20 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
           children: [
             Center(
               child: _error == null
-                  ? MpvPlayerWidget(
+                  ? VideoPlayerWidget(
                       key: _playerKey,
-                      url: _channel.url,
+                      stream: _stream,
+                      aspectRatioMode: _aspectMode,
                       isLive: _channel.isLive,
-                      httpHeaders: _headers,
+                      hideChewieControls: true,
                       onError: (message) {
                         if (mounted) setState(() => _error = message);
                       },
                       onFirstFrame: () {
                         if (mounted) setState(() => _firstFrame = true);
+                      },
+                      onControllerReady: (c) {
+                        if (mounted) setState(() {});
                       },
                     )
                   : _errorView(),
