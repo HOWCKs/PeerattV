@@ -114,7 +114,6 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     super.initState();
     _guard = PlaybackGuard(
       onStage: (stage) {
-        if (mounted) setState(() => _recoveryStage = stage);
       },
       onRecovery: (level) {
         if (mounted) setState(() => _isBuffering = true);

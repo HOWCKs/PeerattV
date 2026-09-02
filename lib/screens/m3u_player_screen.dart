@@ -1,16 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:media_kit/media_kit.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 import 'package:provider/provider.dart';
 
 import '../models/m3u_channel.dart';
 import '../models/m3u_playlist.dart';
 import '../providers/m3u_playlist_provider.dart';
-import '../providers/settings_provider.dart';
 import '../services/xmltv_epg_service.dart';
-import '../ui/neu.dart';
+
 import '../utils/haptics.dart';
 import '../widgets/app_snackbars.dart';
 import 'mpv_player_widget.dart';
@@ -277,7 +274,6 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
             ),
             _topBar(),
             _liveBadge(),
-            if (_showControls) _transportControls(),
             if (_showControls) _bottomBar(),
             _infoBanner(),
             _sideScrim(),

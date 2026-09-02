@@ -4,7 +4,6 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/epg_guide.dart';
 import '../models/epg_program.dart';
-import 'iptv_api_service.dart';
 
 class EpgService {
   static const String _baseUrl = 'https://iptv-org.github.io/api';
