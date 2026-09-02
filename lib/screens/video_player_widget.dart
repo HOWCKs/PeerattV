@@ -59,7 +59,6 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
 
   // ---- PlaybackGuard v2: resiliência multi-camada ----
   PlaybackGuard? _guard;
-  String? _recoveryStage;
 
   /// Watchdog universal: roda para LIVE e VOD.
   ///
@@ -130,6 +129,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
           widget.onError?.call(message);
         }
       },
+      // reloadLive é usado internamente pelo guard
     );
     _initializePlayer();
   }

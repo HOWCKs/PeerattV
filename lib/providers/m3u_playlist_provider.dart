@@ -12,7 +12,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/addon.dart';
 import '../models/m3u_channel.dart';
 import '../models/m3u_playlist.dart';
-import '../services/m3u_isolate_parser.dart';
 import '../services/m3u_service.dart';
 import '../services/xmltv_epg_service.dart';
 
