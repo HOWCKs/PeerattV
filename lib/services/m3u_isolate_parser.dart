@@ -5,7 +5,6 @@ library;
 
 import 'package:flutter/foundation.dart';
 
-import '../models/m3u_channel.dart';
 import 'm3u_parser_service.dart';
 
 class M3uIsolateParser {

@@ -66,7 +66,6 @@ class PlaybackGuard {
   bool _userPaused = false;
 
   int _consecutiveReloads = 0;
-  DateTime? _lastReloadAt;
   DateTime? _stallSince;
   int _lastPositionMs = -1;
   int _stallReadings = 0;
@@ -238,7 +237,6 @@ class PlaybackGuard {
       final attempt = _consecutiveReloads;
       _consecutiveReloads++;
       final backoff = PlaybackGuardConfig.reloadBackoff(attempt);
-      _lastReloadAt = DateTime.now();
 
       onStage?.call(
           'Recarregando em ${backoff.inSeconds}s (tentativa ${attempt + 1}/${PlaybackGuardConfig.maxConsecutiveReloads})…');
