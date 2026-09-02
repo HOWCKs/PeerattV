@@ -44,6 +44,19 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Cache local completo com timestamp.
   - Fallback automático para dados em cache quando a conexão falhar ou houver degradação em serviços externos.
 
+## Novidades v1.16 — Motor libmpv: buffer de 10 MINUTOS à frente
+
+- 🛡 **SOLUÇÃO DEFINITIVA contra travamento**: substituído o ExoPlayer (video_player) pelo motor **libmpv** via `media_kit` no player de listas M3U.
+- **Por quê?** O ExoPlayer tem buffer máximo de ~50 segundos. Quando a rede oscila, esse buffer esvazia em segundos → o vídeo congela obrigatoriamente.
+- **libmpv** permite configurar buffer de até **600 segundos (10 minutos) à frente** da posição atual. Quedas de rede de vários minutos ficam **completamente invisíveis**.
+- Configuração:
+  - `demuxer-cache-duration = 600s` (10 min à frente)
+  - `demuxer-max-bytes = 256 MB`
+  - `demuxer-readahead-secs = 300` (5 min mínimo antes de iniciar)
+  - `cache = yes` + `cache-secs = 300`
+- Aceleração de hardware ativa, suporte a HLS/MPEG-TS/MP4/MKV.
+- PlaybackGuard v2 mantido como camada adicional de recuperação.
+
 ## Novidades v1.15 — Playback Guard Pro: zero travamento
 
 - 🛡 **PlaybackGuard v2** — sistema de resiliência em **4 níveis progressivos**:

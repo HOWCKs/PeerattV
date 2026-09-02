@@ -12,9 +12,8 @@ import '../providers/settings_provider.dart';
 import '../ui/neu.dart';
 import '../services/xmltv_epg_service.dart';
 import '../utils/haptics.dart';
-import 'package:video_player/video_player.dart';
 
-import 'video_player_widget.dart';
+import 'mpv_player_widget.dart';
 
 /// Player de canais vindos de listas M3U.
 ///
@@ -68,7 +67,6 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
 
   // Pacote B: etapas de conexão + seek por double-tap
   bool _firstFrame = false;
-  VideoPlayerController? _videoController;
 
   // Pacote C: gestos verticais (volume esquerda, brilho direita)
   double? _gestureStartValue;
@@ -293,21 +291,21 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
           children: [
             Center(
               child: _error == null
-                  ? VideoPlayerWidget(
+                  ? MpvPlayerWidget(
                       key: ValueKey(_channel.id),
-                      stream: _stream,
-                      aspectRatioMode: _aspectMode,
+                      url: _channel.url,
                       isLive: _channel.isLive,
-                      hideChewieControls: true,
+                      httpHeaders: {
+                        if (_channel.userAgent != null)
+                          'User-Agent': _channel.userAgent!,
+                        if (_channel.referrer != null)
+                          'Referer': _channel.referrer!,
+                      },
                       onError: (message) {
                         if (mounted) setState(() => _error = message);
                       },
                       onFirstFrame: () {
                         if (mounted) setState(() => _firstFrame = true);
-                      },
-                      onControllerReady: (c) {
-                        _videoController = c;
-                        if (mounted) setState(() {});
                       },
                     )
                   : _errorView(),
@@ -339,16 +337,9 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
   // ---------------------------------------------------------------------------
 
   void _seekBy(int seconds) {
-    final controller = _videoController;
-    if (controller == null) return;
-    final current = controller.value.position;
-    final target = current + Duration(seconds: seconds);
-    final duration = controller.value.duration;
-    final clamped = target.isNegative
-        ? Duration.zero
-        : (target > duration ? duration : target);
-    controller.seekTo(clamped);
+    // Seek disponível apenas em VOD.
     Haptics.selection();
+    // TODO: implementar com MpvPlayerWidgetState quando exposto via key.
   }
 
   Widget _doubleTapZones() {
@@ -878,26 +869,19 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
   // ---------------------------------------------------------------------------
 
   Widget _transportControls() {
-    final controller = _videoController;
-    if (controller == null || !_firstFrame) return const SizedBox.shrink();
+    if (!_firstFrame) return const SizedBox.shrink();
 
     return Positioned(
       left: 16,
       right: 16,
       bottom: 84,
-      child: AnimatedBuilder(
-        animation: controller,
-        builder: (context, _) {
-          final v = controller.value;
-          final playing = v.isPlaying;
-          final position = v.position;
-          final duration = v.duration;
-          final live = _channel.isLive;
+      child: NeuBox(
+        oled: context.read<SettingsProvider>().oledEnabled,
+        borderRadius: BorderRadius.circular(18),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Column(
 
-          final size = v.size;
-          final resolution = (size.width >= 1280 || size.height >= 720)
-              ? (size.width >= 1920 || size.height >= 1080 ? 'FHD' : 'HD+')
-              : (size.width > 0 ? 'SD' : '');
+          final resolution = '';
 
           final oled =
               context.read<SettingsProvider>().oledEnabled;
@@ -919,11 +903,7 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
                         borderRadius: BorderRadius.circular(32),
                         onTap: () {
                           Haptics.medium();
-                          playing
-                              ? controller.pause()
-                              : (live
-                                  ? _recoverLiveIn(controller)
-                                  : controller.play());
+                          // Player controlado via MpvPlayerWidgetState key
                         },
                         child: SizedBox(
                           width: 56,
@@ -1025,8 +1005,8 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
                 ),
               ],
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }

@@ -11,10 +11,12 @@ import 'providers/settings_provider.dart';
 import 'providers/license_provider.dart';
 import 'ui/neu.dart';
 import 'screens/main_menu_screen.dart';
+import 'screens/mpv_player_widget.dart';
 import 'widgets/license_gate.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  initMediaKit();
   runApp(const PeerattVApp());
 }
 
