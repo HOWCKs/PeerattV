@@ -566,8 +566,3 @@ class _M3uPlayerScreenState extends State<M3uPlayerScreen> {
   }
 }
 
-class _EpgProgress {
-  final String phase;
-  final double? fraction;
-  const _EpgProgress(this.phase, this.fraction);
-}

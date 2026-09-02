@@ -66,48 +66,6 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   /// Nível 2 (médio): parado com buffering por >12s → seek mínimo que força
   ///   o demux a retomar (VOD) ou volta à borda (live).
   /// Nível 3 (peso): parado por >25s → reload completo do stream.
-  Future<void> _reloadLive() async {
-    final url = widget.stream.url;
-    final headers = <String, String>{};
-    if (widget.stream.userAgent != null) {
-      headers['User-Agent'] = widget.stream.userAgent!;
-    }
-    if (widget.stream.referrer != null) {
-      headers['Referer'] = widget.stream.referrer!;
-    }
-    _disposeControllers();
-    if (!mounted) return;
-    setState(() {
-      _hasError = false;
-      _errorMessage = null;
-      _isInitialized = false;
-      _isBuffering = true;
-    });
-    await Future.delayed(const Duration(milliseconds: 1200));
-    if (!mounted) return;
-    try {
-      final uri = Uri.parse(url);
-      final controller =
-          VideoPlayerController.networkUrl(uri, httpHeaders: headers);
-      _videoController = controller;
-      widget.onControllerReady?.call(controller);
-      await controller.initialize();
-      if (!mounted) return;
-      _createChewieController();
-      _guard?.attach(controller, isLive: widget.isLive);
-      setState(() {
-        _isInitialized = true;
-        _isBuffering = false;
-      });
-      widget.onFirstFrame?.call();
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _isBuffering = false;
-        });
-      }
-    }
-  }
 
   @override
   void initState() {
