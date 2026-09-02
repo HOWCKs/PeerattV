@@ -128,6 +128,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
           widget.onError?.call(message);
         }
       },
+      // _reloadLive disponível para recuperação manual se necessário,
       // reloadLive é usado internamente pelo guard
     );
     _initializePlayer();

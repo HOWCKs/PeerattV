@@ -160,13 +160,16 @@ class MpvPlayerWidgetState extends State<MpvPlayerWidget> {
       );
     }
 
-    return Video(
-      controller: _videoController,
-      controls: NoVideoControls,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.high,
-      wakelock: true,
-      placeholder: widget.placeholder ??
+    return Stack(
+      children: [
+        Video(
+          controller: _videoController,
+          controls: NoVideoControls,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+          wakelock: true,
+        ),
+        if (!_initialized)
           Container(
             color: Colors.black,
             child: Center(
@@ -197,6 +200,7 @@ class MpvPlayerWidgetState extends State<MpvPlayerWidget> {
               ),
             ),
           ),
+      ],
     );
   }
 }
