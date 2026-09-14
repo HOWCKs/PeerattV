@@ -1,5 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/settings_provider.dart';
+import '../ui/neu.dart';
 import '../utils/category_helper.dart';
 import '../utils/country_helper.dart';
 
@@ -56,31 +60,35 @@ class _ChannelSearchBarState extends State<ChannelSearchBar> {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: _controller,
-      onChanged: _onTextChange,
-      style: const TextStyle(color: Colors.white),
-      decoration: InputDecoration(
-        hintText: 'Buscar por nome, país, categoria...',
-        hintStyle: const TextStyle(color: Colors.white54, fontSize: 14),
-        prefixIcon: const Icon(Icons.search, color: Colors.deepPurpleAccent),
-        suffixIcon: _controller.text.isNotEmpty
-            ? IconButton(
-                icon: const Icon(Icons.clear, color: Colors.white54),
-                onPressed: () {
-                  _controller.clear();
-                  widget.onClear();
-                  setState(() {});
-                },
-              )
-            : null,
-        filled: true,
-        fillColor: const Color(0xFF1E1E1E),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
+    final oled = context.watch<SettingsProvider>().oledEnabled;
+    return NeuField(
+      oled: oled,
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      child: TextField(
+        controller: _controller,
+        onChanged: _onTextChange,
+        style: const TextStyle(color: NeuTheme.textPrimary),
+        decoration: InputDecoration(
+          hintText: 'Buscar por nome, país, categoria...',
+          hintStyle: const TextStyle(color: NeuTheme.textFaint, fontSize: 14),
+          prefixIcon: const Icon(Icons.search_rounded,
+              color: NeuTheme.accent),
+          suffixIcon: _controller.text.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear_rounded,
+                      color: NeuTheme.textFaint),
+                  onPressed: () {
+                    _controller.clear();
+                    widget.onClear();
+                    setState(() {});
+                  },
+                )
+              : null,
+          border: InputBorder.none,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       ),
     );
   }

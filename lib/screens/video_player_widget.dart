@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
 import '../models/stream.dart';
+import '../services/playback_guard.dart';
+import '../utils/player_error_helper.dart';
 
 enum PlayerAspectRatioMode {
   fit16x9('16:9 (Padrão)', 16 / 9, BoxFit.contain),
@@ -21,12 +25,24 @@ class VideoPlayerWidget extends StatefulWidget {
   final ChannelStream stream;
   final Function(String)? onError;
   final PlayerAspectRatioMode aspectRatioMode;
+  /// Disparado quando o primeiro frame é renderizado (stream "no ar").
+  final VoidCallback? onFirstFrame;
+  /// Entrega o controller para a tela pai (seek, posição etc.).
+  final ValueChanged<VideoPlayerController>? onControllerReady;
+  /// Transmissão ao vivo: ativa recuperação automática e UI de live.
+  final bool isLive;
+  /// Oculta os controles do chewie (a tela pai desenha os seus).
+  final bool hideChewieControls;
 
   const VideoPlayerWidget({
     super.key,
     required this.stream,
     this.onError,
     this.aspectRatioMode = PlayerAspectRatioMode.fit16x9,
+    this.onFirstFrame,
+    this.onControllerReady,
+    this.isLive = false,
+    this.hideChewieControls = false,
   });
 
   @override
@@ -41,15 +57,50 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   String? _errorMessage;
   bool _isBuffering = false;
 
+  // ---- PlaybackGuard v2: resiliência multi-camada ----
+  PlaybackGuard? _guard;
+
+  /// Watchdog universal: roda para LIVE e VOD.
+  ///
+  /// Nível 1 (leve): posição parada sem buffering → play() de novo.
+  /// Nível 2 (médio): parado com buffering por >12s → seek mínimo que força
+  ///   o demux a retomar (VOD) ou volta à borda (live).
+  /// Nível 3 (peso): parado por >25s → reload completo do stream.
+
   @override
   void initState() {
     super.initState();
+    _guard = PlaybackGuard(
+      onStage: (stage) {
+      },
+      onRecovery: (level) {
+        if (mounted) setState(() => _isBuffering = true);
+      },
+      onFatal: (message) {
+        if (mounted) {
+          setState(() {
+            _hasError = true;
+            _errorMessage = message;
+            _isBuffering = false;
+          });
+          widget.onError?.call(message);
+        }
+      },
+      // _reloadLive disponível para recuperação manual se necessário,
+      // reloadLive é usado internamente pelo guard
+    );
     _initializePlayer();
   }
 
   @override
   void didUpdateWidget(covariant VideoPlayerWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.isLive != widget.isLive) {
+      if (widget.isLive) {
+      } else {
+        _guard?.detach();
+      }
+    }
     if (oldWidget.stream.url != widget.stream.url) {
       _disposeControllers();
       _initializePlayer();
@@ -70,6 +121,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
 
   @override
   void dispose() {
+    _guard?.detach();
     _disposeControllers();
     super.dispose();
   }
@@ -97,31 +149,39 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
 
       // Prepare headers if needed
       final Map<String, String> headers = {};
+      // User-Agent SEMPRE presente: o padrão do ExoPlayer (Dalvik) é
+      // bloqueado por muitos servidores IPTV.
+      headers['User-Agent'] =
+          (widget.stream.userAgent != null && widget.stream.userAgent!.isNotEmpty)
+              ? widget.stream.userAgent!
+              : 'PeerattV/1.3 (IPTV; Android)';
+
       if (widget.stream.referrer != null && widget.stream.referrer!.isNotEmpty) {
         headers['Referer'] = widget.stream.referrer!;
         headers['Referrer'] = widget.stream.referrer!;
       }
-      if (widget.stream.userAgent != null && widget.stream.userAgent!.isNotEmpty) {
-        headers['User-Agent'] = widget.stream.userAgent!;
-      }
 
-      final controller = headers.isNotEmpty
-          ? VideoPlayerController.networkUrl(uri, httpHeaders: headers)
-          : VideoPlayerController.networkUrl(uri);
+      final controller =
+          VideoPlayerController.networkUrl(uri, httpHeaders: headers);
 
       _videoController = controller;
+      widget.onControllerReady?.call(controller);
 
       _videoController!.addListener(() {
         final value = _videoController!.value;
         if (value.hasError) {
-          final error = value.errorDescription ?? 'Erro desconhecido no player';
+          final raw = value.errorDescription ?? 'Erro desconhecido no player';
           if (!_hasError) {
+            final friendly = friendlyPlayerError(raw);
+            final detail = compactTechnicalDetail(raw);
             setState(() {
               _hasError = true;
-              _errorMessage = error;
+              _errorMessage = friendly;
               _isBuffering = false;
             });
-            widget.onError?.call(error);
+            widget.onError?.call(
+              detail.isEmpty ? friendly : '$friendly\n\nDetalhe: $detail',
+            );
           }
         }
         if (mounted) {
@@ -141,6 +201,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
         _isInitialized = true;
         _isBuffering = false;
       });
+      widget.onFirstFrame?.call();
     } catch (e) {
       if (!mounted) return;
       final msg = e.toString();
@@ -157,13 +218,18 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     final double targetRatio = widget.aspectRatioMode.ratio ??
         (_videoController!.value.aspectRatio > 0 ? _videoController!.value.aspectRatio : 16 / 9);
 
+    _guard?.detach();
     _chewieController = ChewieController(
       videoPlayerController: _videoController!,
       autoPlay: true,
       looping: false,
+      isLive: widget.isLive,
       allowFullScreen: true,
       allowMuting: true,
-      showControls: true,
+      showControls: !widget.hideChewieControls,
+      // Menos agressivo ao pausar em stalls de rede: o watchdog cuida.
+      autoInitialize: true,
+      showOptions: true,
       aspectRatio: targetRatio,
       materialProgressColors: ChewieProgressColors(
         playedColor: Colors.deepPurpleAccent,

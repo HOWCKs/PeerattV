@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import 'package:provider/single_child_widget.dart';
 import 'providers/channel_provider.dart';
 import 'providers/epg_provider.dart';
 import 'providers/favorites_provider.dart';
+import 'providers/m3u_playlist_provider.dart';
 import 'providers/recent_channels_provider.dart';
-import 'screens/home_screen.dart';
+import 'providers/settings_provider.dart';
+import 'providers/license_provider.dart';
+import 'ui/neu.dart';
+import 'screens/main_menu_screen.dart';
+import 'widgets/license_gate.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,31 +25,57 @@ class PeerattVApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => ChannelProvider()),
-        ChangeNotifierProvider(create: (_) => FavoritesProvider()),
-        ChangeNotifierProvider(create: (_) => RecentChannelsProvider()),
-        ChangeNotifierProvider(create: (_) => EpgProvider()),
+        ChangeNotifierProvider(create: (_) => SettingsProvider()..load()),
+        ChangeNotifierProvider(create: (_) => LicenseProvider()..load()),
+        ..._providers(),
       ],
-      child: MaterialApp(
-        title: 'PeerattV',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData.dark(useMaterial3: true).copyWith(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.deepPurple,
-            brightness: Brightness.dark,
-          ),
-          scaffoldBackgroundColor: const Color(0xFF121212),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Color(0xFF1E1E1E),
-            elevation: 0,
-          ),
-          cardTheme: CardTheme(
-            color: const Color(0xFF1E1E1E),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-        home: const HomeScreen(),
+      child: Consumer<SettingsProvider>(
+        builder: (context, settings, _) {
+          // Garante load das preferências antes do 1º frame.
+          if (!settings.loaded) {
+            SchedulerBinding.instance.addPostFrameCallback((_) {
+              context.read<SettingsProvider>().load();
+            });
+          }
+          final bg = NeuTheme.bg(settings.oledEnabled);
+          final bar = bg;
+          return MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(settings.fontScale),
+            ),
+            child: MaterialApp(
+              title: 'PeerattV',
+              debugShowCheckedModeBanner: false,
+              theme: ThemeData.dark(useMaterial3: true).copyWith(
+                colorScheme: ColorScheme.fromSeed(
+                  seedColor: Colors.deepPurple,
+                  brightness: Brightness.dark,
+                ),
+                scaffoldBackgroundColor: bg,
+                appBarTheme: AppBarTheme(backgroundColor: bar, elevation: 0),
+                cardTheme: CardTheme(
+                  color: NeuTheme.surface(settings.oledEnabled),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              home: const LicenseGate(child: MainMenuScreen()),
+            ),
+          );
+        },
       ),
     );
+  }
+
+  /// Sem genérico fixo: usar `SingleChildWidget` preserva o tipo de cada
+  /// provider (Consumer<ChannelProvider> precisa do tipo exato).
+  List<SingleChildWidget> _providers() {
+    return [
+      ChangeNotifierProvider(create: (_) => ChannelProvider()),
+      ChangeNotifierProvider(create: (_) => FavoritesProvider()),
+      ChangeNotifierProvider(create: (_) => RecentChannelsProvider()),
+      ChangeNotifierProvider(create: (_) => EpgProvider()),
+      ChangeNotifierProvider(create: (_) => M3uPlaylistProvider()),
+    ];
   }
 }

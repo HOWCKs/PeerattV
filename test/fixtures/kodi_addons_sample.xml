@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addons>
+  <addon id="repository.vikings" name="[B][COLOR white]Vikings [COLOR blue]Repo[/COLOR][/COLOR][/B]" version="1.5" provider-name="Vikings Team">
+    <requires>
+      <import addon="xbmc.addon" version="12.0.0"/>
+    </requires>
+    <extension point="xbmc.addon.repository" name="Vikings Repository">
+      <dir minversion="16.0.0" maxversion="18.9.0">
+        <info compressed="false">https://exemplo.com/repo/leia/addons.xml</info>
+        <checksum>https://exemplo.com/repo/leia/addons.xml.md5</checksum>
+        <datadir zip="true">https://exemplo.com/repo/leia/</datadir>
+        <hashes>false</hashes>
+      </dir>
+      <dir minversion="18.9.1">
+        <info compressed="false">https://exemplo.com/repo/matrix/addons.xml</info>
+        <checksum>https://exemplo.com/repo/matrix/addons.xml.md5</checksum>
+        <datadir zip="true">https://exemplo.com/repo/matrix/</datadir>
+        <hashes>false</hashes>
+      </dir>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+      <summary lang="pt_br">Repositório Vikings</summary>
+      <description lang="pt_br">Super seleção de Add-ons BR e PT.</description>
+      <platform>all</platform>
+      <assets>
+        <icon>icon.png</icon>
+      </assets>
+    </extension>
+  </addon>
+  <addon id="plugin.video.demo" name="[B][COLOR red]Demo[/COLOR] TV[/B]" version="4.0.0+nexus.1" provider-name="Equipe Demo">
+    <requires>
+      <import addon="xbmc.python" version="3.0.0"/>
+      <import addon="script.module.requests"/>
+    </requires>
+    <extension point="xbmc.python.pluginsource" library="default.py">
+      <provides>video</provides>
+    </extension>
+    <extension point="xbmc.addon.metadata">
+      <summary lang="en">Demo summary en</summary>
+      <description lang="en">English description</description>
+      <description lang="pt_br">Descrição em português do plugin demo.</description>
+      <platform>all</platform>
+      <source>https://github.com/exemplo/demo</source>
+      <assets>
+        <icon>icon.png</icon>
+        <fanart>fanart.jpg</fanart>
+      </assets>
+      <news>changelog</news>
+    </extension>
+  </addon>
+  <addon id="script.demo.tools" name="Demo Tools" version="1.0.0" provider-name="Demo">
+    <requires>
+      <import addon="xbmc.python" version="3.0.0"/>
+    </requires>
+    <extension point="xbmc.python.module" library="lib"/>
+    <extension point="xbmc.addon.metadata">
+      <summary lang="en">Utility module</summary>
+      <platform>all</platform>
+    </extension>
+  </addon>
+</addons>

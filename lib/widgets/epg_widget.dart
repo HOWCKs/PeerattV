@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/enriched_channel.dart';
-import '../models/epg_program.dart';
 import '../providers/epg_provider.dart';
 import '../utils/category_helper.dart';
 import 'epg_timeline_sheet.dart';

@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 import '../providers/channel_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../widgets/channel_card.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/error_view.dart';
+import 'home_screen.dart';
 import 'player_screen.dart';
 
 class FavoritesScreen extends StatelessWidget {
@@ -49,7 +51,18 @@ class FavoritesScreen extends StatelessWidget {
         builder: (context, channelProvider, favProvider, _) {
           final favIds = favProvider.favorites;
           if (favIds.isEmpty) {
-            return const EmptyView(message: 'Você ainda não tem favoritos.\nMarque canais com ❤️ na tela inicial.');
+            return EmptyStateWidget(
+              icon: Icons.favorite_rounded,
+              iconColor: const Color(0xFFD81B60),
+              title: 'Nenhum favorito ainda',
+              message: 'Toque no coração em qualquer canal — na TV ao Vivo '
+                  'ou nas suas listas — para salvá-lo aqui.',
+              actionLabel: 'Explorar TV ao Vivo',
+              onAction: () => Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const HomeScreen()),
+              ),
+            );
           }
 
           final allChannels = channelProvider.allChannels;
