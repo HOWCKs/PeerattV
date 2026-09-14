@@ -21,7 +21,7 @@ import 'package:crypto/crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// ⚠️ TROQUE pelo WhatsApp do operador (com DDI, só números).
-const String kSupportWhatsApp = '5511999999999';
+const String kSupportWhatsApp = '5564981166478';
 
 /// PIN do painel administrativo (troque em produção).
 const String kAdminPin = '2026';
