@@ -12,6 +12,7 @@ import '../services/navigation_feedback.dart';
 import '../services/rede_canais_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/grade_canais_widgets.dart';
+import '../widgets/loading_view.dart';
 import 'video_player_widget.dart';
 
 
@@ -416,15 +417,9 @@ class _GradeCanaisPlayerScreenState extends State<GradeCanaisPlayerScreen> {
     if (_isLoading) {
       return Container(
         color: Colors.black,
-        child: const Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 12),
-              Text('Procurando stream...', style: TextStyle(color: Colors.white70)),
-            ],
-          ),
+        child: const LoadingView(
+          message: 'Procurando stream...',
+          variant: LoadingViewVariant.inline,
         ),
       );
     }

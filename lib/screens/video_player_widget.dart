@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
 import '../models/stream.dart';
+import '../widgets/loading_view.dart';
 
 enum PlayerAspectRatioMode {
   fit16x9('16:9 (Padrão)', 16 / 9, BoxFit.contain),
@@ -175,15 +176,9 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
       ),
       placeholder: Container(
         color: Colors.black,
-        child: const Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 12),
-              Text('Iniciando stream...', style: TextStyle(color: Colors.white70, fontSize: 13)),
-            ],
-          ),
+        child: const LoadingView(
+          message: 'Iniciando stream...',
+          variant: LoadingViewVariant.inline,
         ),
       ),
       errorBuilder: (context, errorMessage) {
@@ -261,13 +256,9 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
         alignment: Alignment.center,
         children: [
           Container(color: Colors.black),
-          const Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 12),
-              Text('Carregando stream...', style: TextStyle(color: Colors.white70, fontSize: 13)),
-            ],
+          const LoadingView(
+            message: 'Carregando stream...',
+            variant: LoadingViewVariant.inline,
           ),
         ],
       );
@@ -288,15 +279,9 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
         if (_isBuffering)
           Container(
             color: Colors.black45,
-            child: const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 8),
-                  Text('Bufferizando...', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                ],
-              ),
+            child: const LoadingView(
+              message: 'Bufferizando...',
+              variant: LoadingViewVariant.inline,
             ),
           ),
       ],

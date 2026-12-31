@@ -155,7 +155,10 @@ class _GradeCanaisScreenState extends State<GradeCanaisScreen> {
     if (provider.state == RedeCanaisLoadState.initial ||
         (provider.state == RedeCanaisLoadState.loading &&
             provider.channels.isEmpty)) {
-      return const LoadingView(message: 'Carregando GradeCanais...');
+      return const LoadingView(
+        message: 'Carregando GradeCanais...',
+        variant: LoadingViewVariant.skeleton,
+      );
     }
 
     if (provider.state == RedeCanaisLoadState.error &&

@@ -241,7 +241,11 @@ class _HomeScreenState extends State<HomeScreen> {
     switch (state) {
       case ChannelLoadState.initial:
       case ChannelLoadState.loading:
-        return const LoadingView();
+        return LoadingView(
+          message: 'Carregando canais IPTV...',
+          variant: LoadingViewVariant.skeleton,
+          isGrid: _isGrid,
+        );
       case ChannelLoadState.error:
         return ErrorView(
           message: provider.errorMessage ?? 'Erro ao carregar canais',
