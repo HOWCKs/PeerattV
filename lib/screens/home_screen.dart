@@ -6,7 +6,6 @@ import '../providers/channel_provider.dart';
 import '../providers/epg_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/recent_channels_provider.dart';
-import '../utils/country_helper.dart';
 import '../widgets/channel_card.dart';
 import '../widgets/error_view.dart';
 import '../widgets/loading_view.dart';
@@ -204,8 +203,6 @@ class _HomeScreenState extends State<HomeScreen> {
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final enriched = recentChannels[index];
-                final flag = CountryHelper.getCountryFlag(enriched.channel.country);
-
                 return ActionChip(
                   avatar: enriched.logoUrl != null
                       ? ClipRRect(
@@ -218,7 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             errorWidget: (_, __, ___) => const Icon(Icons.tv, size: 14),
                           ),
                         )
-                      : Text(flag, style: const TextStyle(fontSize: 12)),
+                      : const Icon(Icons.flag_outlined, size: 14, color: Colors.white70),
                   label: Text(
                     enriched.channel.name,
                     style: const TextStyle(color: Colors.white, fontSize: 11),

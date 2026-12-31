@@ -30,6 +30,24 @@ void main() {
     expect(channels[1].number, '068');
   });
 
+  test('parseCatalog preserva apenas metadados de categoria explícitos', () {
+    const html = '''
+      <a data-category="Esportes" href="/canais-de-tv/assistir-band-sports.html">
+        <img alt="Band Sports">
+      </a>
+      <a href="/canais-de-tv/assistir-globo.html">
+        <img alt="Globo">
+      </a>
+    ''';
+
+    final channels = RedeCanaisParser.parseCatalog(html, catalogUri);
+
+    expect(channels[0].category, 'Esportes');
+    expect(channels[0].hasKnownCategory, isTrue);
+    expect(channels[1].category, isNull);
+    expect(channels[1].hasKnownCategory, isFalse);
+  });
+
   test('findStreamUrls encontra HLS absoluto, escapado e relativo', () {
     const html = r'''
       <script>

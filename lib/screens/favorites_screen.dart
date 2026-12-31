@@ -49,7 +49,10 @@ class FavoritesScreen extends StatelessWidget {
         builder: (context, channelProvider, favProvider, _) {
           final favIds = favProvider.favorites;
           if (favIds.isEmpty) {
-            return const EmptyView(message: 'Você ainda não tem favoritos.\nMarque canais com ❤️ na tela inicial.');
+            return const EmptyView(
+              message: 'Você ainda não tem favoritos.\n'
+                  'Use o ícone de favorito nos canais.',
+            );
           }
 
           final allChannels = channelProvider.allChannels;

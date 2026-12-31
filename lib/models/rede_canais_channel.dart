@@ -4,6 +4,8 @@ class RedeCanaisChannel {
   final String? logoUrl;
   final String pageUrl;
   final String? number;
+  /// Category explicitly supplied by the source catalog, when available.
+  final String? category;
 
   const RedeCanaisChannel({
     required this.id,
@@ -11,7 +13,11 @@ class RedeCanaisChannel {
     required this.pageUrl,
     this.logoUrl,
     this.number,
+    this.category,
   });
 
-  String get searchableText => '$name ${number ?? ''}'.toLowerCase();
+  bool get hasKnownCategory => category != null && category!.trim().isNotEmpty;
+
+  String get searchableText =>
+      '$name ${number ?? ''} ${category ?? ''}'.toLowerCase();
 }

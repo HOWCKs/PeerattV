@@ -3,20 +3,16 @@ import 'package:peerattv/utils/country_helper.dart';
 
 void main() {
   group('CountryHelper', () {
-    test('getCountryFlag generates correct emoji for BR', () {
-      final flag = CountryHelper.getCountryFlag('BR');
-      expect(flag, '🇧🇷');
+    test('getCountryCode normalizes codes without emoji flags', () {
+      expect(CountryHelper.getCountryCode('BR'), 'BR');
+      expect(CountryHelper.getCountryCode('us'), 'US');
+      expect(CountryHelper.getCountryCode('INT'), 'INT');
     });
 
-    test('getCountryFlag generates correct emoji for US', () {
-      final flag = CountryHelper.getCountryFlag('US');
-      expect(flag, '🇺🇸');
-    });
-
-    test('getCountryFlag handles empty or invalid code gracefully', () {
-      expect(CountryHelper.getCountryFlag(''), '🌐');
-      expect(CountryHelper.getCountryFlag('INT'), '🌐');
-      expect(CountryHelper.getCountryFlag('XX'), '🌐');
+    test('getCountryCode handles empty or invalid codes gracefully', () {
+      expect(CountryHelper.getCountryCode(''), 'XX');
+      expect(CountryHelper.getCountryCode('UNKNOWN_CODE'), 'XX');
+      expect(CountryHelper.getCountryCode('XX'), 'XX');
     });
 
     test('getCountryName returns Portuguese name', () {
@@ -27,11 +23,11 @@ void main() {
       expect(CountryHelper.getCountryName('UNKNOWN_CODE'), 'UNKNOWN_CODE');
     });
 
-    test('getCountryDisplayLabel returns formatted string with flag and name', () {
-      final label = CountryHelper.getCountryDisplayLabel('BR');
-      expect(label.contains('🇧🇷'), isTrue);
-      expect(label.contains('Brasil'), isTrue);
-      expect(label.contains('BR'), isTrue);
+    test('getCountryDisplayLabel returns text and code without flag emoji', () {
+      expect(CountryHelper.getCountryDisplayLabel('BR'), 'Brasil (BR)');
+      expect(CountryHelper.getCountryDisplayLabel('US'), 'Estados Unidos (US)');
+      expect(CountryHelper.getCountryDisplayLabel(''), 'Todos');
+      expect(CountryHelper.getCountryDisplayLabel('XX'), 'Desconhecido');
     });
   });
 }

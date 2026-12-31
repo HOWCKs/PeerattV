@@ -1,3 +1,4 @@
+import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 
 import '../models/rede_canais_channel.dart';
@@ -31,17 +32,20 @@ class RedeCanaisParser {
         logoUrl: logoUri?.toString(),
         pageUrl: pageUri.toString(),
         number: _extractNumber(anchor.text),
+        category: _extractCategory(anchor),
       );
       final existing = channelsByUrl[channel.pageUrl];
       if (existing == null ||
           (existing.number == null && channel.number != null) ||
-          (existing.logoUrl == null && channel.logoUrl != null)) {
+          (existing.logoUrl == null && channel.logoUrl != null) ||
+          (existing.category == null && channel.category != null)) {
         channelsByUrl[channel.pageUrl] = RedeCanaisChannel(
           id: channel.id,
           name: channel.name,
           logoUrl: channel.logoUrl ?? existing?.logoUrl,
           pageUrl: channel.pageUrl,
           number: channel.number ?? existing?.number,
+          category: channel.category ?? existing?.category,
         );
       }
     }
@@ -95,6 +99,44 @@ class RedeCanaisParser {
     }
 
     return urls.toList();
+  }
+
+  static String? _extractCategory(dom.Element anchor) {
+    const attributes = [
+      'data-category',
+      'data-channel-type',
+      'data-type',
+      'data-category-name',
+    ];
+    for (final key in attributes) {
+      final value = anchor.attributes[key];
+      if (value != null && value.trim().isNotEmpty) return value.trim();
+    }
+
+    final categoryElement = anchor.querySelector(
+      '[data-category], [data-channel-type], .category, .channel-category',
+    );
+    if (categoryElement != null) {
+      for (final key in attributes) {
+        final value = categoryElement.attributes[key];
+        if (value != null && value.trim().isNotEmpty) return value.trim();
+      }
+      final text = categoryElement.text.trim();
+      if (text.isNotEmpty) return text;
+    }
+
+    // Some catalogs put the category on a wrapping section or card.
+    dom.Node? parent = anchor.parent;
+    for (var depth = 0; parent != null && depth < 3; depth++) {
+      final current = parent;
+      if (current is! dom.Element) break;
+      for (final key in attributes) {
+        final value = current.attributes[key];
+        if (value != null && value.trim().isNotEmpty) return value.trim();
+      }
+      parent = current.parent;
+    }
+    return null;
   }
 
   static bool _isRedeCanaisUri(Uri uri) {

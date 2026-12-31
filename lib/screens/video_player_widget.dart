@@ -21,12 +21,14 @@ class VideoPlayerWidget extends StatefulWidget {
   final ChannelStream stream;
   final Function(String)? onError;
   final PlayerAspectRatioMode aspectRatioMode;
+  final bool allowFullScreen;
 
   const VideoPlayerWidget({
     super.key,
     required this.stream,
     this.onError,
     this.aspectRatioMode = PlayerAspectRatioMode.fit16x9,
+    this.allowFullScreen = true,
   });
 
   @override
@@ -161,7 +163,7 @@ class _VideoPlayerWidgetState extends State<VideoPlayerWidget> {
       videoPlayerController: _videoController!,
       autoPlay: true,
       looping: false,
-      allowFullScreen: true,
+      allowFullScreen: widget.allowFullScreen,
       allowMuting: true,
       showControls: true,
       aspectRatio: targetRatio,

@@ -6,6 +6,8 @@ import 'providers/favorites_provider.dart';
 import 'providers/recent_channels_provider.dart';
 import 'providers/rede_canais_provider.dart';
 import 'screens/app_home_screen.dart';
+import 'services/navigation_feedback.dart';
+import 'theme/app_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,21 +30,8 @@ class PeerattVApp extends StatelessWidget {
       child: MaterialApp(
         title: 'PeerattV',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData.dark(useMaterial3: true).copyWith(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.deepPurple,
-            brightness: Brightness.dark,
-          ),
-          scaffoldBackgroundColor: const Color(0xFF121212),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Color(0xFF1E1E1E),
-            elevation: 0,
-          ),
-          cardTheme: CardTheme(
-            color: const Color(0xFF1E1E1E),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
+        theme: buildAppTheme(),
+        navigatorObservers: [NavigationFeedbackObserver()],
         home: const AppHomeScreen(),
       ),
     );

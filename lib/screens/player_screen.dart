@@ -7,6 +7,7 @@ import '../providers/channel_provider.dart';
 import '../providers/epg_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/recent_channels_provider.dart';
+import '../services/navigation_feedback.dart';
 import '../utils/category_helper.dart';
 import '../utils/country_helper.dart';
 import '../widgets/epg_widget.dart';
@@ -65,6 +66,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _switchChannel(EnrichedChannel newChannel) {
+    NavigationFeedback.click();
     setState(() {
       _currentChannel = newChannel;
       _initStream();
@@ -134,7 +136,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Widget build(BuildContext context) {
     final channel = _currentChannel.channel;
     final bestStream = _currentChannel.bestStream;
-    final countryFlag = CountryHelper.getCountryFlag(channel.country);
+    final countryCode = CountryHelper.getCountryCode(channel.country);
     final countryName = CountryHelper.getCountryName(channel.country);
 
     return Scaffold(
@@ -245,7 +247,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
-                                    '$countryFlag $countryName',
+                                    '$countryCode $countryName',
                                     style: const TextStyle(color: Colors.white70, fontSize: 11),
                                   ),
                                 ),
@@ -413,7 +415,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (context, index) {
                   final ch = recentChannels[index];
-                  final flag = CountryHelper.getCountryFlag(ch.channel.country);
                   return ActionChip(
                     avatar: ch.logoUrl != null
                         ? ClipRRect(
@@ -426,7 +427,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                               errorWidget: (_, __, ___) => const Icon(Icons.tv, size: 16),
                             ),
                           )
-                        : Text(flag, style: const TextStyle(fontSize: 14)),
+                        : const Icon(Icons.flag_outlined, size: 16, color: Colors.white70),
                     label: Text(
                       ch.channel.name,
                       style: const TextStyle(color: Colors.white, fontSize: 12),

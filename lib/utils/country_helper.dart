@@ -52,39 +52,32 @@ class CountryHelper {
     'XX': 'Desconhecido',
   };
 
-  /// Converts a two-letter country code (e.g. "BR", "US") to a flag emoji (e.g. 🇧🇷, 🇺🇸).
-  static String getCountryFlag(String countryCode) {
-    if (countryCode.isEmpty) return '🌐';
+  /// Returns a normalized country code without using flag emoji.
+  static String getCountryCode(String countryCode) {
     final code = countryCode.trim().toUpperCase();
-    if (code == 'INT' || code == 'XX' || code.length != 2) return '🌐';
-
-    final int firstLetter = code.codeUnitAt(0) - 0x41 + 0x1F1E6;
-    final int secondLetter = code.codeUnitAt(1) - 0x41 + 0x1F1E6;
-
-    if (firstLetter < 0x1F1E6 || firstLetter > 0x1F1FF ||
-        secondLetter < 0x1F1E6 || secondLetter > 0x1F1FF) {
-      return '🌐';
-    }
-
-    return String.fromCharCode(firstLetter) + String.fromCharCode(secondLetter);
+    if (code.isEmpty) return 'XX';
+    if (code == 'INT' || code == 'XX') return code;
+    if (code.length != 2 || !RegExp(r'^[A-Z]{2}$').hasMatch(code)) return 'XX';
+    return code;
   }
 
-  /// Returns the Portuguese name of the country if available, or the code.
+  /// Returns the Portuguese name of the country if available, or the original code.
   static String getCountryName(String countryCode) {
-    if (countryCode.isEmpty) return 'Todos';
-    final code = countryCode.trim().toUpperCase();
-    return _countryNamesPt[code] ?? code;
+    final rawCode = countryCode.trim().toUpperCase();
+    if (rawCode.isEmpty) return 'Todos';
+    final code = getCountryCode(rawCode);
+    if (code == 'XX' && rawCode != 'XX') return rawCode;
+    return _countryNamesPt[code] ?? rawCode;
   }
 
-  /// Returns a formatted label like "🇧🇷 Brasil (BR)" or "🇺🇸 Estados Unidos (US)".
+  /// Returns a label such as "Brasil (BR)" without emoji flags.
   static String getCountryDisplayLabel(String countryCode) {
-    if (countryCode.isEmpty) return 'Todos';
-    final code = countryCode.trim().toUpperCase();
-    final flag = getCountryFlag(code);
-    final name = getCountryName(code);
-    if (name == code) {
-      return '$flag $code';
-    }
-    return '$flag $name ($code)';
+    final rawCode = countryCode.trim().toUpperCase();
+    if (rawCode.isEmpty) return 'Todos';
+    if (rawCode == 'XX') return 'Desconhecido';
+    final code = getCountryCode(rawCode);
+    final name = getCountryName(rawCode);
+    if (name == rawCode) return rawCode;
+    return '$name ($code)';
   }
 }

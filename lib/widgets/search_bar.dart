@@ -195,7 +195,14 @@ class FilterChips extends StatelessWidget {
           items: [
             const DropdownMenuItem<String?>(
               value: null,
-              child: Text('🌐 Todos os Países'),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.public, size: 16, color: Colors.white70),
+                  SizedBox(width: 6),
+                  Text('Todos os Países'),
+                ],
+              ),
             ),
             ...sortedCountries.map((c) => DropdownMenuItem<String?>(
                   value: c,
@@ -240,7 +247,14 @@ class FilterChips extends StatelessWidget {
           items: [
             const DropdownMenuItem<String?>(
               value: null,
-              child: Text('📺 Todas as Categorias'),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.tv, size: 16, color: Colors.white70),
+                  SizedBox(width: 6),
+                  Text('Todas as Categorias'),
+                ],
+              ),
             ),
             ...sortedCategories.map((cat) {
               final info = CategoryHelper.getInfo(cat);

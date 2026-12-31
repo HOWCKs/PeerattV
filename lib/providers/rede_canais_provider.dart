@@ -6,6 +6,8 @@ import '../services/rede_canais_service.dart';
 enum RedeCanaisLoadState { initial, loading, loaded, error, empty }
 
 class RedeCanaisProvider extends ChangeNotifier {
+  static const String uncategorizedCategory = 'Não informado';
+
   final RedeCanaisService _service;
 
   RedeCanaisProvider({RedeCanaisService? service})
@@ -15,18 +17,57 @@ class RedeCanaisProvider extends ChangeNotifier {
   RedeCanaisLoadState _state = RedeCanaisLoadState.initial;
   String? _errorMessage;
   String _searchQuery = '';
+  String? _selectedCategory;
   DateTime? _lastUpdated;
 
   List<RedeCanaisChannel> get channels => List.unmodifiable(_channels);
   RedeCanaisLoadState get state => _state;
   String? get errorMessage => _errorMessage;
   String get searchQuery => _searchQuery;
+  String? get selectedCategory => _selectedCategory;
   DateTime? get lastUpdated => _lastUpdated;
 
+  List<String> get availableCategories {
+    final categories = <String>{};
+    for (final channel in _channels) {
+      if (channel.hasKnownCategory) categories.add(channel.category!);
+    }
+    if (_channels.any((channel) => !channel.hasKnownCategory)) {
+      categories.add(uncategorizedCategory);
+    }
+
+    final result = categories.toList();
+    result.sort((a, b) {
+      if (a == b) return 0;
+      if (a == uncategorizedCategory) return 1;
+      if (b == uncategorizedCategory) return -1;
+      return a.compareTo(b);
+    });
+    return result;
+  }
+
   List<RedeCanaisChannel> get filteredChannels {
-    if (_searchQuery.trim().isEmpty) return List.unmodifiable(_channels);
+    var result = _channels;
     final query = _searchQuery.trim().toLowerCase();
-    return _channels.where((channel) => channel.searchableText.contains(query)).toList();
+    if (query.isNotEmpty) {
+      result = result
+          .where((channel) => channel.searchableText.contains(query))
+          .toList();
+    }
+
+    final selected = _selectedCategory;
+    if (selected != null) {
+      if (selected == uncategorizedCategory) {
+        result = result.where((channel) => !channel.hasKnownCategory).toList();
+      } else {
+        result = result.where((channel) {
+          return channel.hasKnownCategory &&
+              channel.category!.toLowerCase() == selected.toLowerCase();
+        }).toList();
+      }
+    }
+
+    return List.unmodifiable(result);
   }
 
   Future<void> loadChannels() async {
@@ -50,13 +91,31 @@ class RedeCanaisProvider extends ChangeNotifier {
 
   void setSearchQuery(String query) {
     _searchQuery = query;
-    if (_channels.isNotEmpty) {
-      _state = filteredChannels.isEmpty ? RedeCanaisLoadState.empty : RedeCanaisLoadState.loaded;
-    }
+    _updateFilterState();
+    notifyListeners();
+  }
+
+  void setCategory(String? category) {
+    _selectedCategory = category;
+    _updateFilterState();
     notifyListeners();
   }
 
   void clearSearch() {
     setSearchQuery('');
+  }
+
+  void clearFilters() {
+    _searchQuery = '';
+    _selectedCategory = null;
+    _updateFilterState();
+    notifyListeners();
+  }
+
+  void _updateFilterState() {
+    if (_channels.isEmpty) return;
+    _state = filteredChannels.isEmpty
+        ? RedeCanaisLoadState.empty
+        : RedeCanaisLoadState.loaded;
   }
 }
