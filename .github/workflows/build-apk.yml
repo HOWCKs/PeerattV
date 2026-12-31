@@ -7,6 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -39,12 +42,13 @@ jobs:
           find build -name "*.apk" || echo "no apk found"
 
       - name: Upload APK
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: peerattv-apk-release
           path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: warn
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Upload error log TXT
         if: always()
@@ -53,3 +57,14 @@ jobs:
           name: build-error-log
           path: build_error.txt
           if-no-files-found: warn
+
+      - name: Publish APK to GitHub Release
+        if: success() && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: PeerattV APK (latest)
+          target_commitish: ${{ github.sha }}
+          files: build/app/outputs/flutter-apk/app-release.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
