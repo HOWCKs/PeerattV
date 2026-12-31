@@ -4,7 +4,8 @@ import 'providers/channel_provider.dart';
 import 'providers/epg_provider.dart';
 import 'providers/favorites_provider.dart';
 import 'providers/recent_channels_provider.dart';
-import 'screens/home_screen.dart';
+import 'providers/rede_canais_provider.dart';
+import 'screens/app_home_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +23,7 @@ class PeerattVApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => FavoritesProvider()),
         ChangeNotifierProvider(create: (_) => RecentChannelsProvider()),
         ChangeNotifierProvider(create: (_) => EpgProvider()),
+        ChangeNotifierProvider(create: (_) => RedeCanaisProvider()),
       ],
       child: MaterialApp(
         title: 'PeerattV',
@@ -41,7 +43,7 @@ class PeerattVApp extends StatelessWidget {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
-        home: const HomeScreen(),
+        home: const AppHomeScreen(),
       ),
     );
   }
