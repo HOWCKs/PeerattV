@@ -27,7 +27,23 @@ jobs:
 
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter test --reporter=expanded
+      - name: Run tests
+        shell: bash
+        run: |
+          set +e
+          flutter test --reporter=expanded > test_output.txt 2>&1
+          status=$?
+          cat test_output.txt
+          if [ "$status" -ne 0 ]; then
+            {
+              echo '## Flutter test failure summary'
+              grep -E -A 8 -B 3 'FAIL|Expected|Actual|Error|Exception|Test failed|✗|×' test_output.txt | head -200
+            } >> "$GITHUB_STEP_SUMMARY"
+            grep -E 'FAIL|Expected|Actual|Error|Exception|Test failed|✗|×' test_output.txt | head -80 | while IFS= read -r line; do
+              echo "::error::$line"
+            done || true
+          fi
+          exit "$status"
 
       - name: Build APK
         run: |
