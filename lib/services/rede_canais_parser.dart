@@ -68,21 +68,12 @@ class RedeCanaisParser {
         .replaceAll('\\u0026', '&');
     final urls = <String>{};
     final absoluteUrl = RegExp(
-      r"""(?:https?:)?//[^\s"'<>]+""",
+      r"""(?:https?:)?//[^\s"'<>]+?\.m3u8(?:\?[^\s"'<>]*)?""",
       caseSensitive: false,
     );
 
     for (final match in absoluteUrl.allMatches(normalized)) {
-      final candidate = match.group(0)!;
-      final m3u8Index = candidate.toLowerCase().indexOf('.m3u8');
-      if (m3u8Index == -1) continue;
-
-      var value = candidate.substring(0, m3u8Index + 6);
-      final queryIndex = candidate.indexOf('?', m3u8Index + 6);
-      if (queryIndex != -1) {
-        value = candidate.substring(0, queryIndex) +
-            candidate.substring(queryIndex).replaceAll(RegExp(r'[)\]};,]+$'), '');
-      }
+      var value = match.group(0)!;
       value = value.replaceAll(RegExp(r'[)\]};,]+$'), '');
       if (value.startsWith('//')) value = 'https:$value';
 

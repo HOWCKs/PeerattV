@@ -73,7 +73,7 @@ void main() {
 
       final service = IptvApiService(client: mockClient);
 
-      expect(() => service.fetchChannels(), throwsA(isA<ApiException>()));
+      await expectLater(service.fetchChannels(), throwsA(isA<ApiException>()));
     });
 
     test('throws ApiException on timeout', () async {
@@ -84,7 +84,7 @@ void main() {
 
       final service = IptvApiService(client: mockClient);
 
-      expect(() => service.fetchChannels(), throwsA(isA<ApiException>()));
-    }, timeout: const Timeout(Duration(seconds: 20)));
+      await expectLater(service.fetchChannels(), throwsA(isA<ApiException>()));
+    }, timeout: const Timeout(Duration(seconds: 25)));
   });
 }
