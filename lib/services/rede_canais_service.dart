@@ -12,7 +12,7 @@ class RedeCanaisException implements Exception {
   const RedeCanaisException(this.message);
 
   @override
-  String toString() => 'RedeCanaisException: $message';
+  String toString() => 'GradeCanais: $message';
 }
 
 class RedeCanaisService {
