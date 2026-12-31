@@ -32,11 +32,11 @@ class LoadingView extends StatelessWidget {
       case LoadingViewVariant.skeleton:
         return _buildSkeleton();
       case LoadingViewVariant.full:
-        return _buildFull();
+        return _buildFull(context);
     }
   }
 
-  Widget _buildFull() {
+  Widget _buildFull(BuildContext context) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
