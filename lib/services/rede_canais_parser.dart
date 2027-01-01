@@ -33,12 +33,18 @@ class RedeCanaisParser {
         pageUrl: pageUri.toString(),
         number: _extractNumber(anchor.text),
         category: _extractCategory(anchor),
+        description: _extractDescription(anchor),
+        etv: _extractEtv(anchor),
+        iframeUrl: _extractIframe(anchor, baseUri)?.toString(),
       );
       final existing = channelsByUrl[channel.pageUrl];
       if (existing == null ||
           (existing.number == null && channel.number != null) ||
           (existing.logoUrl == null && channel.logoUrl != null) ||
-          (existing.category == null && channel.category != null)) {
+          (existing.category == null && channel.category != null) ||
+          (existing.description == null && channel.description != null) ||
+          (existing.etv == null && channel.etv != null) ||
+          (existing.iframeUrl == null && channel.iframeUrl != null)) {
         channelsByUrl[channel.pageUrl] = RedeCanaisChannel(
           id: channel.id,
           name: channel.name,
@@ -46,6 +52,10 @@ class RedeCanaisParser {
           pageUrl: channel.pageUrl,
           number: channel.number ?? existing?.number,
           category: channel.category ?? existing?.category,
+          description: channel.description ?? existing?.description,
+          etv: channel.etv ?? existing?.etv,
+          iframeUrl: channel.iframeUrl ?? existing?.iframeUrl,
+          verified: channel.verified ?? existing?.verified,
         );
       }
     }
@@ -99,6 +109,52 @@ class RedeCanaisParser {
     }
 
     return urls.toList();
+  }
+
+  static String? _extractDescription(dom.Element anchor) {
+    const attributes = [
+      'data-description',
+      'data-seo-description',
+      'description',
+    ];
+    for (final key in attributes) {
+      final value = anchor.attributes[key];
+      if (value != null && value.trim().isNotEmpty) return value.trim();
+    }
+
+    final descriptionElement = anchor.querySelector(
+      '[data-description], [data-seo-description], .description, .channel-description',
+    );
+    if (descriptionElement != null) {
+      for (final key in attributes) {
+        final value = descriptionElement.attributes[key];
+        if (value != null && value.trim().isNotEmpty) return value.trim();
+      }
+      final text = descriptionElement.text.trim();
+      if (text.isNotEmpty) return text;
+    }
+    return null;
+  }
+
+  static String? _extractEtv(dom.Element anchor) {
+    for (final key in ['data-etv', 'data-channel-key']) {
+      final value = anchor.attributes[key];
+      if (value != null && value.trim().isNotEmpty) return value.trim();
+    }
+
+    final href = anchor.attributes['href'];
+    if (href == null) return null;
+    final match = RegExp(r'[?&]etv=([^&#]+)').firstMatch(href);
+    if (match == null) return null;
+    return Uri.decodeComponent(match.group(1)!);
+  }
+
+  static Uri? _extractIframe(dom.Element anchor, Uri baseUri) {
+    final iframe = anchor.querySelector('iframe[src]');
+    final value = iframe?.attributes['src'] ??
+        anchor.attributes['data-player-url'] ??
+        anchor.attributes['data-iframe'];
+    return _resolve(baseUri, value);
   }
 
   static String? _extractCategory(dom.Element anchor) {

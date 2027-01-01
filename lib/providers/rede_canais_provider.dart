@@ -3,15 +3,21 @@ import 'package:flutter/foundation.dart';
 import '../models/rede_canais_channel.dart';
 import '../services/rede_canais_service.dart';
 
+typedef RedeCanaisSnapshotLoader = Future<List<RedeCanaisChannel>> Function();
+
 enum RedeCanaisLoadState { initial, loading, loaded, error, empty }
 
 class RedeCanaisProvider extends ChangeNotifier {
   static const String uncategorizedCategory = 'Não informado';
 
   final RedeCanaisService _service;
+  final RedeCanaisSnapshotLoader? _snapshotLoader;
 
-  RedeCanaisProvider({RedeCanaisService? service})
-      : _service = service ?? RedeCanaisService();
+  RedeCanaisProvider({
+    RedeCanaisService? service,
+    RedeCanaisSnapshotLoader? snapshotLoader,
+  })  : _service = service ?? RedeCanaisService(),
+        _snapshotLoader = snapshotLoader;
 
   List<RedeCanaisChannel> _channels = [];
   RedeCanaisLoadState _state = RedeCanaisLoadState.initial;
@@ -48,7 +54,7 @@ class RedeCanaisProvider extends ChangeNotifier {
 
   List<RedeCanaisChannel> get filteredChannels {
     var result = _channels;
-    final query = _searchQuery.trim().toLowerCase();
+    final query = normalizeRedeCanaisSearchText(_searchQuery);
     if (query.isNotEmpty) {
       result = result
           .where((channel) => channel.searchableText.contains(query))
@@ -60,9 +66,11 @@ class RedeCanaisProvider extends ChangeNotifier {
       if (selected == uncategorizedCategory) {
         result = result.where((channel) => !channel.hasKnownCategory).toList();
       } else {
+        final normalizedSelected = normalizeRedeCanaisSearchText(selected);
         result = result.where((channel) {
           return channel.hasKnownCategory &&
-              channel.category!.toLowerCase() == selected.toLowerCase();
+              normalizeRedeCanaisSearchText(channel.category!) ==
+                  normalizedSelected;
         }).toList();
       }
     }
@@ -75,16 +83,98 @@ class RedeCanaisProvider extends ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
 
-    try {
-      final channels = await _service.fetchChannels();
-      _channels = channels;
+    var snapshot = <RedeCanaisChannel>[];
+    if (_snapshotLoader != null) {
+      try {
+        snapshot = await _snapshotLoader!();
+      } catch (_) {
+        snapshot = <RedeCanaisChannel>[];
+      }
+    }
+
+    // Show useful metadata immediately while the online catalog is refreshed.
+    if (snapshot.isNotEmpty) {
+      _channels = snapshot;
       _lastUpdated = DateTime.now();
-      _state = channels.isEmpty ? RedeCanaisLoadState.empty : RedeCanaisLoadState.loaded;
+      _state = RedeCanaisLoadState.loaded;
+      notifyListeners();
+    }
+
+    try {
+      final liveChannels = await _service.fetchChannels();
+      _channels = _mergeWithSnapshot(liveChannels, snapshot);
+      _lastUpdated = DateTime.now();
+      _errorMessage = null;
+      _state = _channels.isEmpty
+          ? RedeCanaisLoadState.empty
+          : RedeCanaisLoadState.loaded;
     } catch (error) {
-      _errorMessage = error.toString();
-      _state = _channels.isEmpty ? RedeCanaisLoadState.error : RedeCanaisLoadState.loaded;
+      if (snapshot.isNotEmpty) {
+        _channels = snapshot;
+        _errorMessage =
+            'Catálogo online indisponível. Exibindo metadados salvos.';
+        _state = RedeCanaisLoadState.loaded;
+      } else {
+        _errorMessage = error.toString();
+        _state = _channels.isEmpty
+            ? RedeCanaisLoadState.error
+            : RedeCanaisLoadState.loaded;
+      }
     }
     notifyListeners();
+  }
+
+  List<RedeCanaisChannel> _mergeWithSnapshot(
+    List<RedeCanaisChannel> liveChannels,
+    List<RedeCanaisChannel> snapshot,
+  ) {
+    if (snapshot.isEmpty) return liveChannels;
+
+    final byPage = <String, RedeCanaisChannel>{
+      for (final channel in snapshot) channel.pageUrl: channel,
+    };
+    final byName = <String, RedeCanaisChannel>{
+      for (final channel in snapshot)
+        normalizeRedeCanaisSearchText(channel.name): channel,
+    };
+
+    for (final live in liveChannels) {
+      final metadata = byPage[live.pageUrl] ??
+          byName[normalizeRedeCanaisSearchText(live.name)];
+      if (metadata == null) {
+        byPage[live.pageUrl] = live;
+        continue;
+      }
+
+      if (metadata.pageUrl != live.pageUrl) {
+        byPage.remove(metadata.pageUrl);
+      }
+      byPage[live.pageUrl] = live.copyWith(
+        logoUrl: live.logoUrl ?? metadata.logoUrl,
+        number: live.number ?? metadata.number,
+        category: live.category ?? metadata.category,
+        description: live.description ?? metadata.description,
+        etv: live.etv ?? metadata.etv,
+        iframeUrl: live.iframeUrl ?? metadata.iframeUrl,
+        verified: live.verified ?? metadata.verified,
+      );
+    }
+
+    final result = byPage.values.toList();
+    result.sort((a, b) {
+      final aNumber = int.tryParse(a.number ?? '');
+      final bNumber = int.tryParse(b.number ?? '');
+      if (aNumber != null && bNumber != null) {
+        final byNumber = aNumber.compareTo(bNumber);
+        if (byNumber != 0) return byNumber;
+      } else if (aNumber != null) {
+        return -1;
+      } else if (bNumber != null) {
+        return 1;
+      }
+      return a.name.compareTo(b.name);
+    });
+    return result;
   }
 
   Future<void> retry() => loadChannels();

@@ -7,6 +7,7 @@ import 'providers/recent_channels_provider.dart';
 import 'providers/rede_canais_provider.dart';
 import 'screens/app_home_screen.dart';
 import 'services/navigation_feedback.dart';
+import 'services/rede_canais_snapshot.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -25,7 +26,9 @@ class PeerattVApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => FavoritesProvider()),
         ChangeNotifierProvider(create: (_) => RecentChannelsProvider()),
         ChangeNotifierProvider(create: (_) => EpgProvider()),
-        ChangeNotifierProvider(create: (_) => RedeCanaisProvider()),
+        ChangeNotifierProvider(create: (_) => RedeCanaisProvider(
+              snapshotLoader: loadRedeCanaisSnapshot,
+            )),
       ],
       child: MaterialApp(
         title: 'PeerattV',
