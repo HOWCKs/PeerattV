@@ -5,6 +5,7 @@ import '../models/enriched_channel.dart';
 import '../providers/epg_provider.dart';
 import '../utils/category_helper.dart';
 import '../utils/country_helper.dart';
+import 'loading_placeholder.dart';
 
 class ChannelCard extends StatelessWidget {
   final EnrichedChannel enrichedChannel;
@@ -55,11 +56,7 @@ class ChannelCard extends StatelessWidget {
                         imageUrl: enrichedChannel.logoUrl!,
                         fit: BoxFit.contain,
                         placeholder: (context, url) => const Center(
-                          child: SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
+                          child: LoadingPlaceholder(size: 24),
                         ),
                         errorWidget: (context, url, error) => const Icon(Icons.tv, color: Colors.white38),
                       )
@@ -255,11 +252,7 @@ class ChannelGridCard extends StatelessWidget {
                               imageUrl: enrichedChannel.logoUrl!,
                               fit: BoxFit.contain,
                               placeholder: (c, u) => const Center(
-                                child: SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                ),
+                                child: LoadingPlaceholder(size: 32),
                               ),
                               errorWidget: (c, u, e) => const Icon(Icons.tv, size: 40, color: Colors.white38),
                             )

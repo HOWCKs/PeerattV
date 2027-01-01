@@ -4,6 +4,7 @@ import '../models/enriched_channel.dart';
 import '../models/epg_program.dart';
 import '../providers/epg_provider.dart';
 import '../utils/category_helper.dart';
+import 'loading_view.dart';
 
 class EpgTimelineSheet extends StatefulWidget {
   final EnrichedChannel enrichedChannel;
@@ -108,18 +109,9 @@ class _EpgTimelineSheetState extends State<EpgTimelineSheet> {
                     final allPrograms = epgProvider.getSchedule(channel.id);
 
                     if (allPrograms.isEmpty) {
-                      return const Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            CircularProgressIndicator(),
-                            SizedBox(height: 12),
-                            Text(
-                              'Carregando grade de programação...',
-                              style: TextStyle(color: Colors.white54),
-                            ),
-                          ],
-                        ),
+                      return const LoadingView(
+                        message: 'Carregando grade de programação...',
+                        variant: LoadingViewVariant.inline,
                       );
                     }
 

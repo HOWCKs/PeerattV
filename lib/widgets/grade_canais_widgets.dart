@@ -5,6 +5,7 @@ import '../models/rede_canais_channel.dart';
 import '../services/navigation_feedback.dart';
 import '../theme/app_theme.dart';
 import '../utils/category_helper.dart';
+import 'loading_placeholder.dart';
 
 IconData gradeCanaisCategoryIcon(String? category) {
   final value = (category ?? '').trim().toLowerCase();
@@ -77,11 +78,7 @@ class GradeCanaisLogo extends StatelessWidget {
               imageUrl: channel.logoUrl!,
               fit: BoxFit.contain,
               placeholder: (context, url) => Center(
-                child: SizedBox(
-                  width: size * 0.3,
-                  height: size * 0.3,
-                  child: const CircularProgressIndicator(strokeWidth: 2),
-                ),
+                child: LoadingPlaceholder(size: size * 0.36),
               ),
               errorWidget: (context, url, error) => Icon(
                 Icons.tv_outlined,
