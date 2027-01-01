@@ -98,27 +98,7 @@ jobs:
             --output "$RUNNER_TEMP/peerattv-kodi-app"
           rm -rf android/app
           cp -a "$RUNNER_TEMP/peerattv-kodi-app" android/app
-          python3 - <<'PY'
-import xml.etree.ElementTree as ET
-from pathlib import Path
-p = Path('android/app/AndroidManifest.xml')
-a = '{http://schemas.android.com/apk/res/android}'
-r = ET.parse(p).getroot()
-app = r.find('application')
-activities = app.findall('activity')
-launchers = [x for x in activities if any(
-    category.get(a + 'name') == 'android.intent.category.LAUNCHER'
-    for f in x.findall('intent-filter')
-    for category in f.findall('category')
-)]
-assert len(launchers) == 1, launchers
-assert launchers[0].get(a + 'name') == '.MainActivity'
-for name in ('.Splash', '.Main'):
-    activity = next(x for x in activities if x.get(a + 'name') == name)
-    assert activity.get(a + 'process') == ':kodi'
-    assert activity.get(a + 'exported') == 'false'
-print('Manifest verification passed: one Flutter launcher; Kodi isolated in :kodi')
-PY
+          python3 tools/kodi/verify_staged_manifest.py android/app/AndroidManifest.xml
 
       - name: Build PeerattV APK with Kodi payload
         run: |
