@@ -4,17 +4,21 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/epg_guide.dart';
 import '../models/epg_program.dart';
-import 'iptv_api_service.dart';
+import 'api_config.dart';
 
 class EpgService {
-  static const String _baseUrl = 'https://iptv-org.github.io/api';
   static const Duration _timeout = Duration(seconds: 10);
   static const String _cacheEpgPrefix = 'cached_epg_';
   static const String _cacheGuidesKey = 'cached_epg_guides_json';
 
   final http.Client _client;
+  final String _baseUrl;
 
-  EpgService({http.Client? client}) : _client = client ?? http.Client();
+  EpgService({http.Client? client, String? baseUrl})
+      : _client = client ?? http.Client(),
+        _baseUrl = ApiConfig.normalizeIptvBaseUrl(
+          baseUrl ?? ApiConfig.iptvBaseUrl,
+        );
 
   /// Fetches the guides metadata from iptv-org
   Future<List<EpgGuide>> fetchGuides() async {

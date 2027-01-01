@@ -129,6 +129,11 @@ Workflows em `.github/workflows/`:
 - `build-apk.yml`: Compilação, análise, testes e geração do artefato APK Release.
 - `deploy-web.yml`: Deploy automatizado da versão web.
 - `codeql.yml`: Varredura e análise estática de segurança.
+- `deploy-worker.yml`: Testes e deploy opcional do Worker Cloudflare de metadados.
+
+## GitHub + Cloudflare Worker
+
+O diretório `worker/` contém um Worker de somente metadados para o catálogo público do iptv-org, com cache, CORS, timeout e lista fixa de endpoints. Ele não faz proxy de vídeo nem executa scripts de páginas externas. Para ativar o acesso web pelo Worker, configure `WORKER_API_URL` e as credenciais do Cloudflare conforme `worker/README.md`. Sem essa variável, o APK e o build web mantêm o endpoint direto do iptv-org.
 
 ## Licença e responsabilidade
 
