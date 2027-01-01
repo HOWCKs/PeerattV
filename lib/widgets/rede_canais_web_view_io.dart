@@ -65,7 +65,7 @@ class _RedeCanaisWebViewState extends State<RedeCanaisWebView> {
             widget.onLoaded?.call();
           },
           onWebResourceError: (error) {
-            if (!error.isForMainFrame) return;
+            if (error.isForMainFrame != true) return;
             _handleError(
               error.description ??
                   'O player oficial não pôde ser carregado. Tente novamente.',

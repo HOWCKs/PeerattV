@@ -86,7 +86,7 @@ class RedeCanaisProvider extends ChangeNotifier {
     var snapshot = <RedeCanaisChannel>[];
     if (_snapshotLoader != null) {
       try {
-        snapshot = await _snapshotLoader!();
+        snapshot = await _snapshotLoader();
       } catch (_) {
         snapshot = <RedeCanaisChannel>[];
       }
