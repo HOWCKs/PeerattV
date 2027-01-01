@@ -26,7 +26,18 @@ jobs:
           cache: true
 
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Analyze Flutter
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze_output.txt
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            grep -E 'error|warning|Error|Warning' analyze_output.txt | head -80 | while IFS= read -r line; do
+              echo "::error::$line"
+            done || true
+          fi
+          exit "$status"
       - name: Run tests
         shell: bash
         run: |
