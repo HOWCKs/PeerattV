@@ -48,6 +48,26 @@ void main() {
     expect(channels[1].hasKnownCategory, isFalse);
   });
 
+  test('parseCatalog aceita HLS somente com marcação explícita de autorização', () {
+    final channels = RedeCanaisParser.parseCatalog(
+      '''
+      <a data-authorized-hls="/live/band.m3u8"
+         href="/canais-de-tv/assistir-band.html">
+        <img alt="Band">
+      </a>
+      <a data-hls="/live/other.m3u8"
+         href="/canais-de-tv/assistir-other.html">
+        <img alt="Other">
+      </a>
+      ''',
+      catalogUri,
+    );
+
+    expect(channels[0].authorizedHlsUrl,
+        'https://www.redecanais.am/live/band.m3u8');
+    expect(channels[1].authorizedHlsUrl, isNull);
+  });
+
   test('findStreamUrls encontra HLS absoluto, escapado e relativo', () {
     const html = r'''
       <script>

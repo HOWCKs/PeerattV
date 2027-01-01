@@ -45,7 +45,7 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
 - A reprodução usa primeiro somente um HLS com `authorizedHlsUrl` explícito. Sem essa autorização, abre o player oficial do RedeCanais dentro do aplicativo: WebView no Android e iframe embutido na versão web. Não há redirecionamento para assistir em outro player ou navegador.
 - Se a fonte bloquear a embed ou a reprodução oficial falhar, o aplicativo informa a indisponibilidade em vez de simular um stream.
 
-## Tecnologías
+## Tecnologias
 
 - Flutter estável (3.24+)
 - Dart com null safety

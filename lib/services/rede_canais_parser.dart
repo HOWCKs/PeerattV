@@ -36,6 +36,7 @@ class RedeCanaisParser {
         description: _extractDescription(anchor),
         etv: _extractEtv(anchor),
         iframeUrl: _extractIframe(anchor, baseUri)?.toString(),
+        authorizedHlsUrl: _extractAuthorizedHls(anchor, baseUri)?.toString(),
       );
       final existing = channelsByUrl[channel.pageUrl];
       if (existing == null ||
@@ -44,7 +45,9 @@ class RedeCanaisParser {
           (existing.category == null && channel.category != null) ||
           (existing.description == null && channel.description != null) ||
           (existing.etv == null && channel.etv != null) ||
-          (existing.iframeUrl == null && channel.iframeUrl != null)) {
+          (existing.iframeUrl == null && channel.iframeUrl != null) ||
+          (existing.authorizedHlsUrl == null &&
+              channel.authorizedHlsUrl != null)) {
         channelsByUrl[channel.pageUrl] = RedeCanaisChannel(
           id: channel.id,
           name: channel.name,
@@ -55,6 +58,8 @@ class RedeCanaisParser {
           description: channel.description ?? existing?.description,
           etv: channel.etv ?? existing?.etv,
           iframeUrl: channel.iframeUrl ?? existing?.iframeUrl,
+          authorizedHlsUrl:
+              channel.authorizedHlsUrl ?? existing?.authorizedHlsUrl,
           verified: channel.verified ?? existing?.verified,
         );
       }
@@ -74,6 +79,8 @@ class RedeCanaisParser {
     return channels;
   }
 
+  /// Diagnostic/metadata extraction helper. Playback must use only
+  /// [RedeCanaisChannel.authorizedHlsUrl], never these discovered URLs.
   static List<String> findStreamUrls(String source, Uri baseUri) {
     // Some players escape URLs as https:\/\/... inside JavaScript.
     final normalized = source
@@ -155,6 +162,20 @@ class RedeCanaisParser {
         anchor.attributes['data-player-url'] ??
         anchor.attributes['data-iframe'];
     return _resolve(baseUri, value);
+  }
+
+  /// Reads a stream only when the source explicitly marks it as authorized.
+  /// Ordinary HLS URLs in scripts or player configuration are not authorization.
+  static Uri? _extractAuthorizedHls(dom.Element anchor, Uri baseUri) {
+    final value = anchor.attributes['data-authorized-hls'];
+    if (value == null || value.trim().isEmpty) return null;
+    final uri = _resolve(baseUri, value);
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        !uri.path.toLowerCase().endsWith('.m3u8')) {
+      return null;
+    }
+    return uri;
   }
 
   static String? _extractCategory(dom.Element anchor) {

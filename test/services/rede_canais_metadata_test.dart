@@ -32,6 +32,7 @@ void main() {
     expect(channels.single.searchableText, contains('filmes / series'));
     expect(channels.single.searchableText, contains('documentarios'));
     expect(channels.single.iframeUrl, contains('etv=bora'));
+    expect(channels.single.authorizedHlsUrl, isNull);
   });
 
   test('parser reads only explicitly published metadata', () {
