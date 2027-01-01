@@ -2,6 +2,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from xml.dom import minidom
 
 from integrate_android import APP_PACKAGE, stage
 from verify_staged_manifest import verify
@@ -57,6 +58,17 @@ class IntegrateAndroidTest(unittest.TestCase):
             ]
             self.assertIn("2", embedding_versions)
             self.assertNotIn("1", embedding_versions)
+
+            # Flutter 3.24 reads these literal qualified attribute names, not
+            # just the namespace URI.  A generated ns0 prefix would fail there.
+            document = minidom.parse(str(manifest_path))
+            embedding = next(
+                item
+                for item in document.getElementsByTagName("meta-data")
+                if item.getAttribute("android:name") == "flutterEmbedding"
+            )
+            self.assertEqual(embedding.getAttribute("android:value"), "2")
+
             activities = manifest.find("application").findall("activity")
             launchers = [
                 activity
@@ -94,6 +106,22 @@ class IntegrateAndroidTest(unittest.TestCase):
             project = self.make_kodi_project(root, package="org.xbmc.kodi")
             with self.assertRaisesRegex(ValueError, "APP_PACKAGE"):
                 stage(project, ROOT, root / "output")
+
+    def test_rejects_non_android_prefix_for_flutter_attributes(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            project = self.make_kodi_project(root)
+            output = root / "output"
+            stage(project, ROOT, output)
+            manifest_path = output / "src" / "main" / "AndroidManifest.xml"
+            namespaced = manifest_path.read_text()
+            manifest_path.write_text(
+                namespaced.replace("xmlns:android=", "xmlns:ns0=").replace(
+                    "android:", "ns0:"
+                )
+            )
+            with self.assertRaisesRegex(ValueError, "must use.*android:"):
+                verify(manifest_path)
 
 
 if __name__ == "__main__":

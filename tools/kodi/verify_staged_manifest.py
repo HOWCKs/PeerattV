@@ -6,11 +6,28 @@ from __future__ import annotations
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from xml.dom import minidom
 
-ANDROID = "{http://schemas.android.com/apk/res/android}"
+ANDROID_URI = "http://schemas.android.com/apk/res/android"
+ANDROID = f"{{{ANDROID_URI}}}"
+
+
+def verify_android_prefixes(path: Path) -> None:
+    """Match the qualified attribute lookup used by Flutter's XML parser."""
+    document = minidom.parse(str(path))
+    for element in document.getElementsByTagName("*"):
+        for attribute in element.attributes.values():
+            if attribute.namespaceURI == ANDROID_URI:
+                expected = f"android:{attribute.localName}"
+                if attribute.name != expected:
+                    raise ValueError(
+                        f"Android attribute {attribute.name!r} must use {expected!r}; "
+                        "another prefix is not read by Flutter"
+                    )
 
 
 def verify(path: Path) -> None:
+    verify_android_prefixes(path)
     root = ET.parse(path).getroot()
     app = root.find("application")
     if app is None:

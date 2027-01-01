@@ -21,6 +21,10 @@ from pathlib import Path
 
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
 A = f"{{{ANDROID_NS}}}"
+# Flutter's manifest checks read literal qualified attributes such as
+# ``android:name``.  ElementTree otherwise invents an ``ns0`` prefix even
+# though the namespace URI is identical.
+ET.register_namespace("android", ANDROID_NS)
 APP_PACKAGE = "com.howcks.peerattv"
 KODI_ACTIVITIES = {
     ".Splash",
