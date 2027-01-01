@@ -6,6 +6,7 @@ import '../providers/channel_provider.dart';
 import '../providers/epg_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/recent_channels_provider.dart';
+import '../widgets/app_page_route.dart';
 import '../widgets/channel_card.dart';
 import '../widgets/error_view.dart';
 import '../widgets/loading_view.dart';
@@ -69,7 +70,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const FavoritesScreen()),
+                AppPageRoute<void>(builder: (_) => const FavoritesScreen()),
               );
             },
             tooltip: 'Favoritos',
@@ -307,7 +308,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openPlayer(BuildContext context, EnrichedChannel enriched) {
     Navigator.push(
       context,
-      MaterialPageRoute(
+      AppPageRoute<void>(
         builder: (_) => PlayerScreen(enrichedChannel: enriched),
       ),
     );
