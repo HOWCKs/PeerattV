@@ -29,6 +29,7 @@ jobs:
       - name: Analyze Flutter
         shell: bash
         run: |
+          set +e
           set -o pipefail
           flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze_output.txt
           status=${PIPESTATUS[0]}
