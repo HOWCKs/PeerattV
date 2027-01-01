@@ -2,6 +2,12 @@ name: Build APK with Kodi runtime
 
 on:
   workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: "ID de um artifact Kodi existente para publicar sem recompilar"
+        required: false
+        type: string
+        default: ""
   pull_request:
     paths:
       - '.github/workflows/build-kodi-apk.yml'
@@ -14,6 +20,7 @@ permissions:
 
 jobs:
   build:
+    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.artifact_id == null || github.event.inputs.artifact_id == '' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 360
     env:
@@ -174,3 +181,51 @@ jobs:
             ${{ runner.temp }}/apk-sha256.txt
           if-no-files-found: warn
           retention-days: 14
+
+  publish-existing:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.artifact_id != null && github.event.inputs.artifact_id != '' }}
+    name: Publish existing Kodi APK as release asset
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ARTIFACT_ID: ${{ github.event.inputs.artifact_id }}
+    steps:
+      - name: Download and validate existing APK artifact
+        run: |
+          set -euo pipefail
+          archive_url="https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip"
+          location="$(
+            curl -sS -D - -o /dev/null \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              "$archive_url" |
+              awk 'tolower($1) == "location:" { sub(/\r$/, "", $2); print $2 }'
+          )"
+          test -n "$location"
+          curl -fL "$location" -o "$RUNNER_TEMP/kodi-artifact.zip"
+          unzip -t "$RUNNER_TEMP/kodi-artifact.zip"
+          mkdir -p "$RUNNER_TEMP/kodi-release"
+          unzip -j "$RUNNER_TEMP/kodi-artifact.zip" '*.apk' -d "$RUNNER_TEMP/kodi-release"
+          apk="$(find "$RUNNER_TEMP/kodi-release" -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$apk"
+          cp "$apk" "$RUNNER_TEMP/peerattv-kodi-release.apk"
+          sha256sum "$RUNNER_TEMP/peerattv-kodi-release.apk"
+
+      - name: Create or update GitHub release
+        run: |
+          set -euo pipefail
+          tag="kodi-runtime-v1"
+          asset="$RUNNER_TEMP/peerattv-kodi-release.apk"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" "$asset" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "PeerattV Kodi runtime" \
+              --notes "APK com runtime Kodi oficial integrado. Source artifact: $ARTIFACT_ID. Commit: $GITHUB_SHA" \
+              --target "$GITHUB_SHA"
+          fi
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,name,assets,url
