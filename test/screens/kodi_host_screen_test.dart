@@ -6,6 +6,8 @@ import 'package:peerattv/services/kodi/kodi_bridge.dart';
 class _FakeKodiBridge implements KodiBridgeContract {
   bool available = false;
   Object? startError;
+  Object? listError;
+  Object? stopError;
   int availabilityCalls = 0;
   int listCalls = 0;
   int stopCalls = 0;
@@ -27,6 +29,8 @@ class _FakeKodiBridge implements KodiBridgeContract {
   @override
   Future<List<KodiAddon>> listVideoAddons() async {
     listCalls++;
+    final error = listError;
+    if (error != null) throw error;
     return <KodiAddon>[
       const KodiAddon(
         id: 'plugin.video.Exemplo',
@@ -44,6 +48,8 @@ class _FakeKodiBridge implements KodiBridgeContract {
   @override
   Future<bool> stopVideoPlayback() async {
     stopCalls++;
+    final error = stopError;
+    if (error != null) throw error;
     return true;
   }
 
@@ -87,6 +93,36 @@ void main() {
     expect(bridge.stopCalls, 1);
     expect(
       find.text('Comando de parada enviado ao player de vídeo.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('ações exibem erros reais quando o runtime está ausente',
+      (tester) async {
+    const error = KodiBridgeException(
+      'network',
+      'O runtime Kodi não respondeu.',
+    );
+    final bridge = _FakeKodiBridge()
+      ..listError = error
+      ..stopError = error;
+    await tester.pumpWidget(
+      MaterialApp(home: KodiHostScreen(bridge: bridge)),
+    );
+
+    await tester.tap(find.text('Listar add-ons instalados'));
+    await tester.pumpAndSettle();
+    expect(bridge.listCalls, 1);
+    expect(
+      find.textContaining('network: O runtime Kodi não respondeu.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Parar player'));
+    await tester.pumpAndSettle();
+    expect(bridge.stopCalls, 1);
+    expect(
+      find.textContaining('network: O runtime Kodi não respondeu.'),
       findsOneWidget,
     );
   });

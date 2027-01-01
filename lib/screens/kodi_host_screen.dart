@@ -181,7 +181,7 @@ class _KodiHostScreenState extends State<KodiHostScreen> {
                 ),
                 SizedBox(height: 6),
                 Text(
-                  'Motor e add-ons instalados no runtime Android isolado.',
+                  'Teste a ponte real; o payload nativo é necessário para executar o Kodi.',
                   style: TextStyle(color: AppColors.muted, fontSize: 13),
                 ),
               ],
@@ -263,14 +263,14 @@ class _KodiHostScreenState extends State<KodiHostScreen> {
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
-          onPressed: _busy || !_available ? null : _loadAddons,
+          onPressed: _busy ? null : _loadAddons,
           icon: const Icon(Icons.extension_rounded),
           label: const Text('Listar add-ons instalados'),
           style: _buttonStyle(),
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
-          onPressed: _busy || !_available ? null : _stopPlayback,
+          onPressed: _busy ? null : _stopPlayback,
           icon: const Icon(Icons.stop_rounded),
           label: const Text('Parar player'),
           style: _buttonStyle(),

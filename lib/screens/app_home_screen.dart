@@ -113,7 +113,7 @@ class AppHomeScreen extends StatelessWidget {
                             const SizedBox(height: 16),
                             _HomeChoiceCard(
                               title: 'Kodi Isolado',
-                              subtitle: 'Motor, player e add-ons no runtime Android.',
+                              subtitle: 'Controle do runtime Kodi e add-ons instalados.',
                               icon: Icons.tv_rounded,
                               color: Color(0xFF818CF8),
                               onTap: () => _openKodi(context),

@@ -16,7 +16,7 @@ Esta alteração cria a **estrutura de integração**, não o binário do Kodi e
 3. Toque em **Abrir Kodi** para solicitar a Activity do runtime no próprio APK.
 4. Quando o runtime responder, use **Listar add-ons instalados**, toque em um add-on para enviar o comando de abertura e use **Parar player** para enviar o comando de parada.
 
-A tela mostra o status e o código de qualquer erro real. Como o payload nativo ainda não está empacotado, **Abrir Kodi** pode mostrar `kodi_runtime_missing`; isso é o resultado correto dessa versão, não uma reprodução simulada.
+A tela mostra o status e o código de qualquer erro real. **Listar add-ons** e **Parar player** também continuam clicáveis para testar a ponte; se o runtime estiver ausente, elas exibem o erro retornado, em vez de ficarem silenciadas. Como o payload nativo ainda não está empacotado, **Abrir Kodi** pode mostrar `kodi_runtime_missing`; isso é o resultado correto dessa versão, não uma reprodução simulada. A reprodução real só será possível depois da integração e validação do payload.
 
 ## Arquitetura
 
