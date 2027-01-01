@@ -107,11 +107,21 @@ class _EpgTimelineSheetState extends State<EpgTimelineSheet> {
                 child: Consumer<EpgProvider>(
                   builder: (context, epgProvider, _) {
                     final allPrograms = epgProvider.getSchedule(channel.id);
+                    final isLoading = epgProvider.isChannelLoading(channel.id);
 
-                    if (allPrograms.isEmpty) {
+                    if (allPrograms.isEmpty && isLoading) {
                       return const LoadingView(
                         message: 'Carregando grade de programação...',
                         variant: LoadingViewVariant.inline,
+                      );
+                    }
+
+                    if (allPrograms.isEmpty) {
+                      return const Center(
+                        child: Text(
+                          'Nenhuma programação disponível para este canal.',
+                          style: TextStyle(color: Colors.white54),
+                        ),
                       );
                     }
 
