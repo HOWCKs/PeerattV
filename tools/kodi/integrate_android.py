@@ -69,7 +69,7 @@ android {
 
     sourceSets {
         main {
-            manifest.srcFile 'AndroidManifest.xml'
+            manifest.srcFile 'src/main/AndroidManifest.xml'
             java.srcDirs = ['java']
             res.srcDirs = ['res', 'src/main/res']
             assets.srcDirs = ['assets']
@@ -253,10 +253,15 @@ def stage(kodi_project: Path, peerattv_root: Path, output: Path) -> None:
         copy_directory(kodi_project / name, output / name)
 
     copy_peerattv_sources(peerattv_root, output)
+    # Flutter's tooling reads the manifest from src/main when a Gradle host
+    # application is present.  Keep the merged manifest at that canonical path
+    # so the embedding check and Android Gradle plugin see the same file.
+    manifest_output = output / "src" / "main" / "AndroidManifest.xml"
+    manifest_output.parent.mkdir(parents=True, exist_ok=True)
     merge_manifest(
         kodi_project / "AndroidManifest.xml",
         peerattv_root / "android" / "app" / "src" / "main" / "AndroidManifest.xml",
-        output / "AndroidManifest.xml",
+        manifest_output,
     )
     (output / "build.gradle").write_text(BUILD_GRADLE, encoding="utf-8")
     # Do not leave the original Kotlin DSL build file beside the staged one;

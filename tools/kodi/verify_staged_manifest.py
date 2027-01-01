@@ -15,6 +15,16 @@ def verify(path: Path) -> None:
     app = root.find("application")
     if app is None:
         raise ValueError("manifest has no application element")
+    embedding_versions = [
+        item.get(ANDROID + "value")
+        for item in root.iter("meta-data")
+        if item.get(ANDROID + "name") == "flutterEmbedding"
+    ]
+    if "1" in embedding_versions or "2" not in embedding_versions:
+        raise ValueError(
+            "manifest must contain Flutter embedding v2 "
+            "(flutterEmbedding android:value=\"2\")"
+        )
     activities = app.findall("activity")
     launchers = [
         activity

@@ -113,7 +113,7 @@ jobs:
             --output "$RUNNER_TEMP/peerattv-kodi-app"
           rm -rf android/app
           cp -a "$RUNNER_TEMP/peerattv-kodi-app" android/app
-          python3 tools/kodi/verify_staged_manifest.py android/app/AndroidManifest.xml
+          python3 tools/kodi/verify_staged_manifest.py android/app/src/main/AndroidManifest.xml
 
       - name: Build PeerattV APK with Kodi payload
         run: |

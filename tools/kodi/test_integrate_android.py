@@ -4,6 +4,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from integrate_android import APP_PACKAGE, stage
+from verify_staged_manifest import verify
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 ROOT = Path(__file__).resolve().parents[2]
@@ -46,7 +47,16 @@ class IntegrateAndroidTest(unittest.TestCase):
             output = root / "output"
             stage(project, ROOT, output)
 
-            manifest = ET.parse(output / "AndroidManifest.xml").getroot()
+            manifest_path = output / "src" / "main" / "AndroidManifest.xml"
+            self.assertTrue(manifest_path.is_file())
+            manifest = ET.parse(manifest_path).getroot()
+            embedding_versions = [
+                item.get(ANDROID + "value")
+                for item in manifest.iter("meta-data")
+                if item.get(ANDROID + "name") == "flutterEmbedding"
+            ]
+            self.assertIn("2", embedding_versions)
+            self.assertNotIn("1", embedding_versions)
             activities = manifest.find("application").findall("activity")
             launchers = [
                 activity
@@ -68,6 +78,7 @@ class IntegrateAndroidTest(unittest.TestCase):
                 self.assertEqual(activity.get(ANDROID + "exported"), "false")
                 self.assertEqual(len(activity.findall("intent-filter")), 0)
 
+            verify(manifest_path)
             self.assertTrue((output / "build.gradle").is_file())
             self.assertFalse((output / "build.gradle.kts").exists())
             self.assertTrue(
