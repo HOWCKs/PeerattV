@@ -34,7 +34,7 @@ jobs:
           flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze_output.txt
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            head -200 analyze_output.txt | while IFS= read -r line; do
+            grep -E 'error|Error|ERROR' analyze_output.txt | head -100 | while IFS= read -r line; do
               echo "::error::$line"
             done || true
           fi
