@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
 
 jobs:
   build:
@@ -30,23 +29,17 @@ jobs:
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Run tests
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set +e
           flutter test --reporter=expanded > test_output.txt 2>&1
           status=$?
           cat test_output.txt
-          if [ "$status" -ne 0 ] && [ -n "$PR_NUMBER" ]; then
-            gh pr comment "$PR_NUMBER" --body-file test_output.txt >/dev/null 2>&1 || true
-          fi
           if [ "$status" -ne 0 ]; then
             {
               echo '## Flutter test failure summary'
               grep -E -A 8 -B 3 'FAIL|Expected|Actual|Error|Exception|Test failed|✗|×' test_output.txt | head -200
             } >> "$GITHUB_STEP_SUMMARY"
-            grep -E -A 40 -B 5 'FAIL|Expected|Actual|Error|Exception|Test failed|✗|×' test_output.txt | head -240 | while IFS= read -r line; do
+            grep -E 'FAIL|Expected|Actual|Error|Exception|Test failed|✗|×' test_output.txt | head -80 | while IFS= read -r line; do
               echo "::error::$line"
             done || true
           fi
