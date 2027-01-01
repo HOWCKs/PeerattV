@@ -1,0 +1,163 @@
+name: Build APK with Kodi runtime
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/build-kodi-apk.yml'
+      - 'tools/kodi/**'
+      - 'android/app/src/main/kotlin/com/howcks/peerattv/kodi/**'
+      - 'docs/kodi-android.md'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    env:
+      ANDROID_HOME: ${{ runner.temp }}/android-sdk
+      ANDROID_SDK_ROOT: ${{ runner.temp }}/android-sdk
+      KODI_TAG: 21.3-Omega
+      KODI_JOBS: 2
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.24.5
+          cache: true
+
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            autoconf bison build-essential curl flex gawk git gperf \
+            lib32stdc++6 lib32z1 lib32z1-dev libcurl4-openssl-dev \
+            unzip zip zlib1g-dev cmake ninja-build python3
+
+      - name: Install Android SDK and Kodi NDK
+        run: |
+          set -euo pipefail
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fL \
+            https://dl.google.com/android/repository/commandlinetools-linux-6200805_latest.zip \
+            -o "$RUNNER_TEMP/android-commandline-tools.zip"
+          unzip -q "$RUNNER_TEMP/android-commandline-tools.zip" \
+            -d "$RUNNER_TEMP/android-commandline-tools"
+          rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+          mv "$RUNNER_TEMP/android-commandline-tools/cmdline-tools" \
+            "$ANDROID_HOME/cmdline-tools/latest"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+          sdkmanager --sdk_root="$ANDROID_HOME" \
+            platform-tools \
+            "platforms;android-34" \
+            "build-tools;33.0.1" \
+            "ndk;21.4.7075529"
+
+      - name: Create debug signing key
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          if [[ ! -f "$HOME/.android/debug.keystore" ]]; then
+            keytool -genkey -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -alias androiddebugkey \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -storepass android -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000
+          fi
+
+      - name: Test Android integration staging
+        run: python3 -m unittest discover -s tools/kodi -p 'test_*.py' -v
+
+      - name: Flutter dependencies, analysis and tests
+        run: |
+          flutter config --android-sdk "$ANDROID_HOME"
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test --reporter=expanded
+
+      - name: Build official Kodi runtime
+        run: bash tools/kodi/build-runtime.sh
+
+      - name: Stage Flutter and Kodi in one Android application
+        run: |
+          set -euo pipefail
+          python3 tools/kodi/integrate_android.py \
+            --kodi-project "$RUNNER_TEMP/kodi-build/tools/android/packaging/xbmc" \
+            --peerattv-root "$GITHUB_WORKSPACE" \
+            --output "$RUNNER_TEMP/peerattv-kodi-app"
+          rm -rf android/app
+          cp -a "$RUNNER_TEMP/peerattv-kodi-app" android/app
+          python3 - <<'PY'
+import xml.etree.ElementTree as ET
+from pathlib import Path
+p = Path('android/app/AndroidManifest.xml')
+a = '{http://schemas.android.com/apk/res/android}'
+r = ET.parse(p).getroot()
+app = r.find('application')
+activities = app.findall('activity')
+launchers = [x for x in activities if any(
+    category.get(a + 'name') == 'android.intent.category.LAUNCHER'
+    for f in x.findall('intent-filter')
+    for category in f.findall('category')
+)]
+assert len(launchers) == 1, launchers
+assert launchers[0].get(a + 'name') == '.MainActivity'
+for name in ('.Splash', '.Main'):
+    activity = next(x for x in activities if x.get(a + 'name') == name)
+    assert activity.get(a + 'process') == ':kodi'
+    assert activity.get(a + 'exported') == 'false'
+print('Manifest verification passed: one Flutter launcher; Kodi isolated in :kodi')
+PY
+
+      - name: Build PeerattV APK with Kodi payload
+        run: |
+          set -o pipefail
+          flutter build apk --release --target-platform android-arm64 --verbose \
+            2>&1 | tee "$RUNNER_TEMP/flutter-kodi-build.log"
+
+      - name: Verify runtime files in APK
+        run: |
+          set -euo pipefail
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          test -s "$APK"
+          unzip -Z1 "$APK" > "$RUNNER_TEMP/apk-contents.txt"
+          grep -q '^lib/arm64-v8a/libkodi.so$' "$RUNNER_TEMP/apk-contents.txt"
+          grep -q '^lib/arm64-v8a/libflutter.so$' "$RUNNER_TEMP/apk-contents.txt"
+          grep -q '^lib/arm64-v8a/libapp.so$' "$RUNNER_TEMP/apk-contents.txt"
+          grep -q '^assets/addons/' "$RUNNER_TEMP/apk-contents.txt"
+          grep -q '^assets/flutter_assets/' "$RUNNER_TEMP/apk-contents.txt"
+          sha256sum "$APK" | tee "$RUNNER_TEMP/apk-sha256.txt"
+          echo 'APK contains Kodi, Flutter and Dart runtime files'
+
+      - name: Upload APK with Kodi runtime
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: peerattv-apk-kodi-release
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kodi-build-diagnostics
+          path: |
+            ${{ runner.temp }}/kodi-build-info.txt
+            ${{ runner.temp }}/flutter-kodi-build.log
+            ${{ runner.temp }}/apk-contents.txt
+            ${{ runner.temp }}/apk-sha256.txt
+          if-no-files-found: warn
+          retention-days: 14

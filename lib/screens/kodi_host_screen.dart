@@ -181,7 +181,7 @@ class _KodiHostScreenState extends State<KodiHostScreen> {
                 ),
                 SizedBox(height: 6),
                 Text(
-                  'Teste a ponte real; o payload nativo é necessário para executar o Kodi.',
+                  'Teste a ponte real; o resultado depende do runtime integrado neste APK.',
                   style: TextStyle(color: AppColors.muted, fontSize: 13),
                 ),
               ],

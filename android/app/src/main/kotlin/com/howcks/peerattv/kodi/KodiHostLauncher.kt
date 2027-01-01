@@ -12,6 +12,7 @@ class KodiRuntimeUnavailableException(val code: String, message: String) :
 /**
  * Abre somente a Activity do Kodi que será mergeada no próprio APK.
  *
+ * O Splash oficial descompacta os assets antes de abrir o player nativo.
  * Não usa package name externo nem intent implícito: sem o payload nativo
  * oficial, a operação falha explicitamente em vez de abrir outro aplicativo.
  */
@@ -50,6 +51,6 @@ class KodiHostLauncher(private val activity: Activity) {
     )
 
     companion object {
-        const val RUNTIME_ACTIVITY = "org.xbmc.kodi.Main"
+        const val RUNTIME_ACTIVITY = "com.howcks.peerattv.Splash"
     }
 }

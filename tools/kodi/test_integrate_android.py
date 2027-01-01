@@ -1,0 +1,89 @@
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+from integrate_android import APP_PACKAGE, stage
+
+ANDROID = "{http://schemas.android.com/apk/res/android}"
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class IntegrateAndroidTest(unittest.TestCase):
+    def make_kodi_project(self, root: Path, package: str = APP_PACKAGE) -> Path:
+        project = root / "kodi"
+        package_dir = project / "java" / Path(*package.split("."))
+        package_dir.mkdir(parents=True)
+        (package_dir / "Main.java").write_text(f"package {package}; class Main {{}}")
+        (package_dir / "Splash.java").write_text(f"package {package}; class Splash {{}}")
+        lib = project / "lib" / "arm64-v8a"
+        lib.mkdir(parents=True)
+        (lib / "libkodi.so").write_bytes(b"test-native-library")
+        (project / "assets" / "addons").mkdir(parents=True)
+        (project / "res" / "values").mkdir(parents=True)
+        (project / "res" / "values" / "colors.xml").write_text(
+            '<resources><style name="AppTheme"/></resources>'
+        )
+        (project / "AndroidManifest.xml").write_text(
+            """<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application android:label="Kodi">
+                <activity android:name=".Splash" android:exported="true">
+                  <intent-filter>
+                    <action android:name="android.intent.action.MAIN" />
+                    <category android:name="android.intent.category.LAUNCHER" />
+                  </intent-filter>
+                </activity>
+                <activity android:name=".Main" android:exported="true" />
+              </application>
+            </manifest>"""
+        )
+        return project
+
+    def test_stages_one_flutter_launcher_and_isolated_kodi(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            project = self.make_kodi_project(root)
+            output = root / "output"
+            stage(project, ROOT, output)
+
+            manifest = ET.parse(output / "AndroidManifest.xml").getroot()
+            activities = manifest.find("application").findall("activity")
+            launchers = [
+                activity
+                for activity in activities
+                if any(
+                    category.get(ANDROID + "name")
+                    == "android.intent.category.LAUNCHER"
+                    for intent_filter in activity.findall("intent-filter")
+                    for category in intent_filter.findall("category")
+                )
+            ]
+            self.assertEqual(len(launchers), 1)
+            self.assertEqual(launchers[0].get(ANDROID + "name"), ".MainActivity")
+            for name in (".Splash", ".Main"):
+                activity = next(
+                    item for item in activities if item.get(ANDROID + "name") == name
+                )
+                self.assertEqual(activity.get(ANDROID + "process"), ":kodi")
+                self.assertEqual(activity.get(ANDROID + "exported"), "false")
+                self.assertEqual(len(activity.findall("intent-filter")), 0)
+
+            self.assertTrue((output / "build.gradle").is_file())
+            self.assertFalse((output / "build.gradle.kts").exists())
+            self.assertTrue(
+                (output / "src/main/kotlin/com/howcks/peerattv/MainActivity.kt").is_file()
+            )
+            self.assertTrue(
+                (output / "src/main/res/mipmap-xxhdpi/peerattv_ic_launcher.png").is_file()
+            )
+
+    def test_rejects_kodi_generated_with_another_package(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            project = self.make_kodi_project(root, package="org.xbmc.kodi")
+            with self.assertRaisesRegex(ValueError, "APP_PACKAGE"):
+                stage(project, ROOT, root / "output")
+
+
+if __name__ == "__main__":
+    unittest.main()

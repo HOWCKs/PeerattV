@@ -2,21 +2,21 @@
 
 ## Estado desta implementação
 
-Esta alteração cria a **estrutura de integração**, não o binário do Kodi e não uma reprodução validada. O payload nativo oficial do Kodi ainda precisa ser compilado e integrado ao APK em um build dedicado. Enquanto isso:
+Há dois caminhos de build:
 
-- `KodiBridge.start()` pode falhar com `kodi_runtime_missing`;
-- `isAvailable()` só retorna `true` depois de uma resposta real de `JSONRPC.Version`;
-- nenhum frame, add-on ou stream é simulado;
-- a versão web não faz chamada para `localhost` e mantém o player atual.
+- o workflow comum gera o APK do PeerattV sem o payload nativo; nesse build, `KodiBridge.start()` pode falhar com `kodi_runtime_missing`;
+- o workflow dedicado **Build APK with Kodi runtime** compila o Kodi oficial na tag fixa `21.3-Omega`, integra o payload ao mesmo APK e envia `peerattv-apk-kodi-release`.
+
+O build dedicado usa `APP_PACKAGE=com.howcks.peerattv` somente no checkout temporário do Kodi, mantém o Kodi no processo `:kodi` e entra pelo `Splash` oficial antes do player nativo. A reprodução real só é considerada validada depois dos testes em dispositivo com uma fonte autorizada. Nenhum frame, add-on ou stream é simulado; `isAvailable()` só retorna `true` depois de uma resposta real de `JSONRPC.Version`. A versão web não faz chamada para `localhost` e mantém o player atual.
 
 ## Como testar a interaction no aplicativo
 
 1. Na home, toque no cartão **Kodi Isolado** (ou no item equivalente da sidebar em telas largas).
 2. Toque em **Verificar runtime** para consultar o JSON-RPC real.
-3. Toque em **Abrir Kodi** para solicitar a Activity do runtime no próprio APK.
+3. Toque em **Abrir Kodi** para solicitar o `Splash` do runtime no próprio APK. No build dedicado, ele descompacta os assets e abre o player nativo; no build comum, o erro `kodi_runtime_missing` é esperado.
 4. Quando o runtime responder, use **Listar add-ons instalados**, toque em um add-on para enviar o comando de abertura e use **Parar player** para enviar o comando de parada.
 
-A tela mostra o status e o código de qualquer erro real. **Listar add-ons** e **Parar player** também continuam clicáveis para testar a ponte; se o runtime estiver ausente, elas exibem o erro retornado, em vez de ficarem silenciadas. Como o payload nativo ainda não está empacotado, **Abrir Kodi** pode mostrar `kodi_runtime_missing`; isso é o resultado correto dessa versão, não uma reprodução simulada. A reprodução real só será possível depois da integração e validação do payload.
+A tela mostra o status e o código de qualquer erro real. **Listar add-ons** e **Parar player** também continuam clicáveis para testar a ponte; se o runtime estiver ausente, elas exibem o erro retornado, em vez de ficarem silenciadas. No APK comum, sem payload nativo, **Abrir Kodi** pode mostrar `kodi_runtime_missing`; isso é o resultado correto desse build, não uma reprodução simulada. No APK dedicado, a reprodução real só será considerada validada depois dos testes em dispositivo.
 
 ## Arquitetura
 
@@ -27,8 +27,10 @@ Flutter (UI atual)
   |
   +--> Android: KodiHostChannel / KodiHostLauncher
   |                 |
-  |                 +--> org.xbmc.kodi.Main no próprio APK
+  |                 +--> com.howcks.peerattv.Splash no próprio APK
   |                 |     (processo isolado :kodi no payload)
+  |                 |     |
+  |                 |     +--> com.howcks.peerattv.Main (player nativo)
   |
   +--> KodiRpcClient (somente adaptador Android/IO)
                     |
@@ -37,7 +39,7 @@ Flutter (UI atual)
                           +--> Kodi JSON-RPC no runtime isolado
 ```
 
-O launcher usa um `ComponentName` com o package do PeerattV. Ele não abre o aplicativo externo `org.xbmc.kodi` e não usa uma intent implícita. A Activity Kodi precisa existir no manifesto integrado do APK e no processo `:kodi` para isolamento real.
+O launcher usa um `ComponentName` com o package do PeerattV. Ele não abre o aplicativo externo `org.xbmc.kodi` e não usa uma intent implícita. No build dedicado, `Splash` e `Main` são Activities internas do próprio APK, deklaradas no processo `:kodi`; somente o `MainActivity` do PeerattV permanece como launcher.
 
 ## Fluxo de uso após o payload ser integrado
 
@@ -69,16 +71,18 @@ O endpoint padrão do adaptador Android é `http://127.0.0.1:8080/jsonrpc`. O se
 
 Não existe neste trecho um método genérico para instalar ZIP, adicionar repositório ou reproduzir uma URL arbitrária. Add-ons já instalados continuam sendo código de terceiros: o usuário deve revisar origem, license e autorização do conteúdo antes de instalá-los.
 
-## Payload nativo necessário
+## Payload nativo e build dedicado
 
-O build do payload precisa seguir uma versão fixa do código oficial [`xbmc/xbmc`](https://github.com/xbmc/xbmc), não o branch móvel `master`. O payload precisa conter:
+O build do payload segue uma versão fixa do código oficial [`xbmc/xbmc`](https://github.com/xbmc/xbmc), não o branch móvel `master`. O workflow dedicado compila a tag `21.3-Omega` para `arm64-v8a` e monta um único APK com:
 
-1. Activity `org.xbmc.kodi.Main`, declarada no manifesto integrado e isolada no processo `:kodi`;
-2. bibliotecas nativas, assets, recursos e add-ons binários compatíveis com essa versão;
-3. configuração do JSON-RPC em loopback;
-4. identidade PeerattV no shell e, se desejada, uma skin ou recurso próprio para não duplicar a identidade visual do Kodi.
+1. `com.howcks.peerattv.Splash` e `com.howcks.peerattv.Main`, declaradas no manifesto integrado e isoladas no processo `:kodi`;
+2. bibliotecas nativas, assets, recursos e add-ons binários oficiais compatíveis com essa versão;
+3. configuração do JSON-RPC em loopback, a ser confirmada em dispositivo;
+4. identidade PeerattV no shell, sem abrir outro aplicativo.
 
-Não basta copiar um APK de outro aplicativo. A integração exige um build Android nativo personalizado e testes de integração de manifesto, recursos, bibliotecas nativas e ciclo de vida. O núcleo Kodi é GPLv2; as licenses de cada add-on devem ser verificadas separadamente.
+O workflow também verifica a presença de `libkodi.so`, `libflutter.so`, `libapp.so` e dos assets Kodi/Flutter antes de enviar o artifact `peerattv-apk-kodi-release`. Ele não instala ZIPs, repositórios ou streams de terceiros. O núcleo Kodi é GPLv2; as licenses de cada add-on devem ser verificadas separadamente.
+
+Para executar o build manualmente, abra **Actions → Build APK with Kodi runtime → Run workflow** no branch deste PR. O artifact comum `peerattv-apk-release` não deve ser confundido com o artifact dedicado.
 
 ## Validação obrigatória no dispositivo
 
@@ -91,4 +95,4 @@ Depois que o payload for empacotado, valide em emulador ou dispositivo:
 5. parada do player e retorno seguro ao shell Flutter;
 6. comportamento quando o processo Kodi é encerrado.
 
-Até esses testes passarem, o status correto é **estrutura pronta para integração**, não **player e add-ons funcionando**.
+Até esses testes passarem, a existência do APK dedicado não significa **player e add-ons funcionando**; a reprodução real continua pendente de evidência em dispositivo.
