@@ -156,6 +156,7 @@ class RedeCanaisProvider extends ChangeNotifier {
         description: live.description ?? metadata.description,
         etv: live.etv ?? metadata.etv,
         iframeUrl: live.iframeUrl ?? metadata.iframeUrl,
+        authorizedHlsUrl: live.authorizedHlsUrl ?? metadata.authorizedHlsUrl,
         verified: live.verified ?? metadata.verified,
       );
     }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../models/rede_canais_channel.dart';
 import '../providers/favorites_provider.dart';
@@ -103,6 +102,21 @@ class GradeCanaisHubScreen extends StatelessWidget {
                             ),
                           ],
                         ),
+                        if (channel.description != null &&
+                            channel.description!.trim().isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            channel.description!,
+                            textAlign: TextAlign.center,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 12,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -178,15 +192,8 @@ class GradeCanaisHubScreen extends StatelessWidget {
                       ),
                     ),
                   const SizedBox(height: 20),
-                  OutlinedButton.icon(
-                    onPressed: () => _openOriginalPage(context),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                    label: const Text('Abrir página original da fonte'),
-                    style: _hubButtonStyle(),
-                  ),
-                  const SizedBox(height: 16),
                   const Text(
-                    'A reprodução nativa depende de um stream público encontrado na página do canal. Se não houver um stream compatível, use a página original.',
+                    'Assista dentro do PeerattV com HLS autorizado ou com o player oficial do RedeCanais embutido. Não é necessário abrir outra página.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.5),
                   ),
@@ -228,17 +235,6 @@ class GradeCanaisHubScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _openOriginalPage(BuildContext context) async {
-    NavigationFeedback.click();
-    final uri = Uri.parse(channel.pageUrl);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não foi possível abrir a página original.')),
-      );
-    }
-  }
 }
 
 class _HubBadge extends StatelessWidget {

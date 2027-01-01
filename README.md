@@ -38,7 +38,14 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Cache local completo com timestamp.
   - Fallback automático para dados em cache quando a conexão falhar ou houver degradação em serviços externos.
 
-## Tecnologias
+## GradeCanais / RedeCanais
+
+- A busca de GradeCanais filtra nome, categoria e descrição, ignorando acentos.
+- `assets/rede_canais_catalog.json` é um snapshot somente de metadados (nome, grupo, descrição SEO, ETV e URLs oficiais); ele não contém streams nem URLs HLS.
+- A reprodução usa primeiro somente um HLS com `authorizedHlsUrl` explícito. Sem essa autorização, abre o player oficial do RedeCanais dentro do aplicativo: WebView no Android e iframe embutido na versão web. Não há redirecionamento para assistir em outro player ou navegador.
+- Se a fonte bloquear a embed ou a reprodução oficial falhar, o aplicativo informa a indisponibilidade em vez de simular um stream.
+
+## Tecnologías
 
 - Flutter estável (3.24+)
 - Dart com null safety

@@ -3,16 +3,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../models/rede_canais_channel.dart';
 import '../models/stream.dart';
 import '../providers/favorites_provider.dart';
 import '../services/navigation_feedback.dart';
+import '../services/rede_canais_player_url.dart';
 import '../services/rede_canais_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/grade_canais_widgets.dart';
 import '../widgets/loading_view.dart';
+import '../widgets/rede_canais_web_view.dart';
 import 'video_player_widget.dart';
 
 
@@ -41,8 +42,10 @@ class _GradeCanaisPlayerScreenState extends State<GradeCanaisPlayerScreen> {
   ChannelStream? _stream;
   String? _errorMessage;
   bool _isLoading = true;
+  bool _showOfficialPlayer = false;
   bool _isFullscreen = false;
   int _loadRequest = 0;
+  int _officialPlayerAttempt = 0;
 
   @override
   void initState() {
@@ -86,27 +89,46 @@ class _GradeCanaisPlayerScreenState extends State<GradeCanaisPlayerScreen> {
         _isLoading = true;
         _errorMessage = null;
         _stream = null;
+        _showOfficialPlayer = false;
       });
     }
 
     try {
       final stream = await _service.fetchStream(channel);
       if (!mounted || request != _loadRequest) return;
+      if (stream == null) {
+        setState(() {
+          _showOfficialPlayer = true;
+          _isLoading = false;
+          _errorMessage =
+              'Sem HLS autorizado disponível. Abrindo o player oficial do RedeCanais dentro do app.';
+        });
+        return;
+      }
       setState(() {
         _stream = stream;
         _isLoading = false;
-        if (stream == null) {
-          _errorMessage = 'Nenhum stream HLS público foi encontrado nesta página. '
-              'Você pode abrir a página original da fonte.';
-        }
       });
-    } catch (error) {
+    } catch (_) {
       if (!mounted || request != _loadRequest) return;
       setState(() {
+        _showOfficialPlayer = true;
         _isLoading = false;
-        _errorMessage = 'Não foi possível carregar o player: $error';
+        _errorMessage =
+            'HLS indisponível. Abrindo o player oficial do RedeCanais dentro do app.';
       });
     }
+  }
+
+  void _useOfficialPlayer(String message) {
+    if (!mounted || _showOfficialPlayer) return;
+    setState(() {
+      _stream = null;
+      _showOfficialPlayer = true;
+      _isLoading = false;
+      _errorMessage = message;
+      _officialPlayerAttempt++;
+    });
   }
 
   void _selectChannel(RedeCanaisChannel channel) {
@@ -159,26 +181,6 @@ class _GradeCanaisPlayerScreenState extends State<GradeCanaisPlayerScreen> {
     } catch (_) {}
   }
 
-  Future<void> _openOriginalPage() async {
-    NavigationFeedback.click();
-    final uri = Uri.parse(_currentChannel.pageUrl);
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else if (mounted) {
-        _showMessage('Não foi possível abrir a página original.');
-      }
-    } catch (_) {
-      if (mounted) _showMessage('Não foi possível abrir a página original.');
-    }
-  }
-
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -211,7 +213,7 @@ class _GradeCanaisPlayerScreenState extends State<GradeCanaisPlayerScreen> {
                   onPressed: _toggleFullscreen,
                 ),
                 IconButton(
-                  tooltip: 'Tentar carregar o stream novamente',
+                  tooltip: 'Tentar reproduzir novamente',
                   icon: const Icon(Icons.refresh_rounded),
                   onPressed: _isLoading ? null : _loadStream,
                 ),
@@ -291,12 +293,6 @@ class _GradeCanaisPlayerScreenState extends State<GradeCanaisPlayerScreen> {
                   runSpacing: 10,
                   children: [
                     OutlinedButton.icon(
-                      onPressed: _openOriginalPage,
-                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                      label: const Text('Página original'),
-                      style: _playerButtonStyle(),
-                    ),
-                    OutlinedButton.icon(
                       onPressed: _previousChannel == null
                           ? null
                           : () => _selectRelativeChannel(_previousChannel),
@@ -316,7 +312,7 @@ class _GradeCanaisPlayerScreenState extends State<GradeCanaisPlayerScreen> {
                 ),
                 const SizedBox(height: 16),
                 const Text(
-                  'O player usa somente streams HLS públicos encontrados na página do canal. Se a fonte não exportar um stream compatível, a reprodução nativa ficará indisponível.',
+                  'A reprodução acontece dentro do PeerattV. Usamos somente HLS com URL autorizada; sem ela, abrimos o player oficial do RedeCanais em WebView. A fonte pode limitar a embed.',
                   style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.5),
                 ),
               ],
@@ -418,14 +414,29 @@ class _GradeCanaisPlayerScreenState extends State<GradeCanaisPlayerScreen> {
       return Container(
         color: Colors.black,
         child: const LoadingView(
-          message: 'Procurando stream...',
+          message: 'Verificando HLS autorizado...',
           variant: LoadingViewVariant.inline,
         ),
       );
     }
 
     final stream = _stream;
-    if (stream == null) {
+    if (_showOfficialPlayer || stream == null) {
+      return _buildOfficialPlayer();
+    }
+
+    return VideoPlayerWidget(
+      stream: stream,
+      allowFullScreen: false,
+      onError: (_) => _useOfficialPlayer(
+        'Não foi possível reproduzir o HLS autorizado. Abrindo o player oficial do RedeCanais.',
+      ),
+    );
+  }
+
+  Widget _buildOfficialPlayer() {
+    final playerUrl = RedeCanaisPlayerUrl.forChannel(_currentChannel);
+    if (playerUrl == null) {
       return Container(
         color: Colors.black,
         child: Center(
@@ -434,37 +445,29 @@ class _GradeCanaisPlayerScreenState extends State<GradeCanaisPlayerScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.live_tv_outlined, size: 46, color: AppColors.primaryLight),
+                const Icon(
+                  Icons.live_tv_outlined,
+                  size: 46,
+                  color: AppColors.primaryLight,
+                ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Player nativo indisponível',
+                  'Player oficial indisponível',
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  _errorMessage ?? 'Não foi possível obter um stream para este canal.',
+                  _errorMessage ??
+                      'Não há uma URL oficial válida para este canal.',
                   style: const TextStyle(color: Colors.white60, fontSize: 12),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: _loadStream,
-                      icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: const Text('Tentar novamente'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _openOriginalPage,
-                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                      label: const Text('Página original'),
-                      style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
-                    ),
-                  ],
+                ElevatedButton.icon(
+                  onPressed: _loadStream,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Tentar novamente'),
                 ),
               ],
             ),
@@ -473,11 +476,11 @@ class _GradeCanaisPlayerScreenState extends State<GradeCanaisPlayerScreen> {
       );
     }
 
-    return VideoPlayerWidget(
-      stream: stream,
-      allowFullScreen: false,
-      onError: (error) {
-        if (mounted) setState(() => _errorMessage = error);
+    return RedeCanaisWebView(
+      key: ValueKey('${_currentChannel.id}-$_officialPlayerAttempt'),
+      url: playerUrl.toString(),
+      onError: (message) {
+        if (mounted) setState(() => _errorMessage = message);
       },
     );
   }

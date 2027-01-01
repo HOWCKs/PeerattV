@@ -83,6 +83,7 @@ class _GradeCanaisScreenState extends State<GradeCanaisScreen> {
                                 initialQuery: provider.searchQuery,
                                 onChanged: provider.setSearchQuery,
                                 onClear: provider.clearSearch,
+                                hintText: 'Buscar por nome, categoria ou descrição...',
                               ),
                               if (!wide) ...[
                                 const SizedBox(height: 10),

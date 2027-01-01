@@ -32,20 +32,26 @@ class RedeCanaisService {
     return RedeCanaisParser.parseCatalog(response.body, catalogUri);
   }
 
-  /// Tries to find a direct HLS URL in the channel page.
-  /// Returns null when the site only exposes a JavaScript player; the UI can
-  /// then use its compatibility player without breaking the native catalog.
+  /// Returns only an explicitly authorized HLS source.
+  ///
+  /// A URL merely discovered in HTML is not treated as authorization. When no
+  /// authorized URL is supplied, the UI uses the official RedeCanais player.
   Future<ChannelStream?> fetchStream(RedeCanaisChannel channel) async {
-    final pageUri = Uri.parse(channel.pageUrl);
-    final response = await _get(pageUri);
-    final urls = RedeCanaisParser.findStreamUrls(response.body, pageUri);
-    if (urls.isEmpty) return null;
+    final authorizedUrl = channel.authorizedHlsUrl?.trim();
+    if (authorizedUrl == null || authorizedUrl.isEmpty) return null;
+
+    final uri = Uri.tryParse(authorizedUrl);
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        !uri.path.toLowerCase().endsWith('.m3u8')) {
+      return null;
+    }
 
     return ChannelStream(
       channel: channel.id,
       title: channel.name,
-      url: urls.first,
-      referrer: pageUri.toString(),
+      url: authorizedUrl,
+      referrer: channel.pageUrl,
     );
   }
 

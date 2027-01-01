@@ -25,6 +25,7 @@ List<RedeCanaisChannel> parseRedeCanaisSnapshot(String source) {
       pageUrl: json['pageUrl'] as String? ?? '',
       etv: json['etv'] as String?,
       iframeUrl: json['iframeUrl'] as String?,
+      authorizedHlsUrl: json['authorizedHlsUrl'] as String?,
       verified: json['verified'] as bool?,
     );
   }).where((channel) {

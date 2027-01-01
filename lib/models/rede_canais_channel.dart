@@ -44,6 +44,8 @@ class RedeCanaisChannel {
   final String? description;
   final String? etv;
   final String? iframeUrl;
+  /// Explicitly authorized HLS source. Metadata snapshots never invent this.
+  final String? authorizedHlsUrl;
   final bool? verified;
 
   const RedeCanaisChannel({
@@ -56,6 +58,7 @@ class RedeCanaisChannel {
     this.description,
     this.etv,
     this.iframeUrl,
+    this.authorizedHlsUrl,
     this.verified,
   });
 
@@ -75,6 +78,7 @@ class RedeCanaisChannel {
     String? description,
     String? etv,
     String? iframeUrl,
+    String? authorizedHlsUrl,
     bool? verified,
   }) {
     return RedeCanaisChannel(
@@ -87,6 +91,7 @@ class RedeCanaisChannel {
       description: description ?? this.description,
       etv: etv ?? this.etv,
       iframeUrl: iframeUrl ?? this.iframeUrl,
+      authorizedHlsUrl: authorizedHlsUrl ?? this.authorizedHlsUrl,
       verified: verified ?? this.verified,
     );
   }
