@@ -9,6 +9,15 @@ Esta alteração cria a **estrutura de integração**, não o binário do Kodi e
 - nenhum frame, add-on ou stream é simulado;
 - a versão web não faz chamada para `localhost` e mantém o player atual.
 
+## Como testar a interaction no aplicativo
+
+1. Na home, toque no cartão **Kodi Isolado** (ou no item equivalente da sidebar em telas largas).
+2. Toque em **Verificar runtime** para consultar o JSON-RPC real.
+3. Toque em **Abrir Kodi** para solicitar a Activity do runtime no próprio APK.
+4. Quando o runtime responder, use **Listar add-ons instalados**, toque em um add-on para enviar o comando de abertura e use **Parar player** para enviar o comando de parada.
+
+A tela mostra o status e o código de qualquer erro real. Como o payload nativo ainda não está empacotado, **Abrir Kodi** pode mostrar `kodi_runtime_missing`; isso é o resultado correto dessa versão, não uma reprodução simulada.
+
 ## Arquitetura
 
 ```text

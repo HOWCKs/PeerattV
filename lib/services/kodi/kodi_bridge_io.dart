@@ -1,10 +1,11 @@
 import 'package:flutter/services.dart';
 
+import 'kodi_bridge_contract.dart';
 import 'kodi_rpc_client.dart';
 import 'kodi_types.dart';
 
 /// Ponte Android entre o shell Flutter e o runtime Kodi isolado.
-class KodiBridge {
+class KodiBridge implements KodiBridgeContract {
   KodiBridge({
     KodiRpcClient? rpcClient,
     MethodChannel? channel,

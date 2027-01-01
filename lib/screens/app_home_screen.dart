@@ -5,6 +5,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_page_route.dart';
 import 'grade_canais_screen.dart';
 import 'home_screen.dart';
+import 'kodi_host_screen.dart';
 
 class AppHomeScreen extends StatelessWidget {
   const AppHomeScreen({super.key});
@@ -33,6 +34,7 @@ class AppHomeScreen extends StatelessWidget {
                       child: _HomeSidebar(
                         onGradeCanais: () => _openGradeCanais(context),
                         onAssistir: () => _openAssistir(context),
+                        onKodi: () => _openKodi(context),
                       ),
                     ),
                   Expanded(
@@ -108,6 +110,14 @@ class AppHomeScreen extends StatelessWidget {
                               color: AppColors.accent,
                               onTap: () => _openAssistir(context),
                             ),
+                            const SizedBox(height: 16),
+                            _HomeChoiceCard(
+                              title: 'Kodi Isolado',
+                              subtitle: 'Motor, player e add-ons no runtime Android.',
+                              icon: Icons.tv_rounded,
+                              color: Color(0xFF818CF8),
+                              onTap: () => _openKodi(context),
+                            ),
                             const SizedBox(height: 28),
                             const Text(
                               'Use somente conteúdo autorizado. A reprodução nativa depende dos streams públicos publicados pela fonte.',
@@ -139,13 +149,24 @@ class AppHomeScreen extends StatelessWidget {
       AppPageRoute<void>(builder: (_) => const HomeScreen()),
     );
   }
+
+  void _openKodi(BuildContext context) {
+    Navigator.of(context).push(
+      AppPageRoute<void>(builder: (_) => const KodiHostScreen()),
+    );
+  }
 }
 
 class _HomeSidebar extends StatelessWidget {
   final VoidCallback onGradeCanais;
   final VoidCallback onAssistir;
+  final VoidCallback onKodi;
 
-  const _HomeSidebar({required this.onGradeCanais, required this.onAssistir});
+  const _HomeSidebar({
+    required this.onGradeCanais,
+    required this.onAssistir,
+    required this.onKodi,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -188,6 +209,11 @@ class _HomeSidebar extends StatelessWidget {
             icon: Icons.play_circle_outline_rounded,
             label: 'Assistir',
             onTap: onAssistir,
+          ),
+          _SidebarItem(
+            icon: Icons.tv_rounded,
+            label: 'Kodi Isolado',
+            onTap: onKodi,
           ),
           const Spacer(),
           const Padding(
