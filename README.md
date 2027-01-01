@@ -56,6 +56,10 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
 - `provider` para gerenciamento de estado reativo
 - `cached_network_image` para logos
 
+## Kodi isolado no Android (estrutura)
+
+A base para o caminho Android com Kodi isolado foi adicionada: shell Flutter preservado, canal nativo para abrir a Activity Kodi do próprio APK e cliente JSON-RPC para listar/executar add-ons já instalados e parar players de vídeo. O payload nativo do Kodi **ainda não está empacotado**; portanto, player e add-ons não são anunciados como funcionando até o build e os testes no dispositivo. A versão web não usa `localhost` e mantém o player atual. Consulte [docs/kodi-android.md](docs/kodi-android.md) para arquitetura, payload e validação obrigatória.
+
 ## Estrutura
 
 ```
