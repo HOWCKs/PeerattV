@@ -26,7 +26,11 @@ jobs:
           cache: true
 
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Analyze Flutter
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze_output.txt
       - name: Run tests
         shell: bash
         run: |
@@ -71,7 +75,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build-error-log
-          path: build_error.txt
+          path: |
+            analyze_output.txt
+            build_error.txt
+            test_output.txt
           if-no-files-found: warn
 
       - name: Publish APK to GitHub Release
