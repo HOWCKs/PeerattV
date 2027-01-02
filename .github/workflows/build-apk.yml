@@ -39,13 +39,13 @@ jobs:
               sed -n '1,500p' analyze_output.txt
             } >> "$GITHUB_STEP_SUMMARY"
             STATUS="$status" python3 - <<'PY'
-import os
-from pathlib import Path
+          import os
+          from pathlib import Path
 
-text = Path("analyze_output.txt").read_text(errors="replace")[:50000]
-text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-print(f"::error title=Flutter analyze (exit {os.environ['STATUS']})::{text}")
-PY
+          text = Path("analyze_output.txt").read_text(errors="replace")[:50000]
+          text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::error title=Flutter analyze (exit {os.environ['STATUS']})::{text}")
+          PY
           fi
           exit "$status"
       - name: Run tests
