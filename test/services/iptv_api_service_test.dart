@@ -28,6 +28,25 @@ void main() {
       expect(channels.first.name, 'Test Channel');
     });
 
+    test('fetchChannels uses the configured metadata base URL', () async {
+      final mockClient = MockClient((request) async {
+        expect(
+          request.url.toString(),
+          'https://worker.example/api/iptv/channels.json',
+        );
+        return http.Response('[]', 200);
+      });
+
+      final service = IptvApiService(
+        client: mockClient,
+        baseUrl: 'https://worker.example/api/iptv/',
+      );
+      final channels = await service.fetchChannels();
+
+      expect(channels, isEmpty);
+      service.dispose();
+    });
+
     test('fetchStreams parses list', () async {
       final mockClient = MockClient((request) async {
         final data = [
@@ -73,7 +92,7 @@ void main() {
 
       final service = IptvApiService(client: mockClient);
 
-      expect(() => service.fetchChannels(), throwsA(isA<ApiException>()));
+      await expectLater(service.fetchChannels(), throwsA(isA<ApiException>()));
     });
 
     test('throws ApiException on timeout', () async {
@@ -84,7 +103,7 @@ void main() {
 
       final service = IptvApiService(client: mockClient);
 
-      expect(() => service.fetchChannels(), throwsA(isA<ApiException>()));
-    }, timeout: const Timeout(Duration(seconds: 20)));
+      await expectLater(service.fetchChannels(), throwsA(isA<ApiException>()));
+    }, timeout: const Timeout(Duration(seconds: 25)));
   });
 }

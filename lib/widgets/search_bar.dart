@@ -8,6 +8,7 @@ class ChannelSearchBar extends StatefulWidget {
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
   final Duration debounceDuration;
+  final String hintText;
 
   const ChannelSearchBar({
     super.key,
@@ -15,6 +16,7 @@ class ChannelSearchBar extends StatefulWidget {
     required this.onChanged,
     required this.onClear,
     this.debounceDuration = const Duration(milliseconds: 300),
+    this.hintText = 'Buscar por nome, país, categoria...',
   });
 
   @override
@@ -61,7 +63,7 @@ class _ChannelSearchBarState extends State<ChannelSearchBar> {
       onChanged: _onTextChange,
       style: const TextStyle(color: Colors.white),
       decoration: InputDecoration(
-        hintText: 'Buscar por nome, país, categoria...',
+        hintText: widget.hintText,
         hintStyle: const TextStyle(color: Colors.white54, fontSize: 14),
         prefixIcon: const Icon(Icons.search, color: Colors.deepPurpleAccent),
         suffixIcon: _controller.text.isNotEmpty
@@ -195,7 +197,14 @@ class FilterChips extends StatelessWidget {
           items: [
             const DropdownMenuItem<String?>(
               value: null,
-              child: Text('🌐 Todos os Países'),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.public, size: 16, color: Colors.white70),
+                  SizedBox(width: 6),
+                  Text('Todos os Países'),
+                ],
+              ),
             ),
             ...sortedCountries.map((c) => DropdownMenuItem<String?>(
                   value: c,
@@ -240,7 +249,14 @@ class FilterChips extends StatelessWidget {
           items: [
             const DropdownMenuItem<String?>(
               value: null,
-              child: Text('📺 Todas as Categorias'),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.tv, size: 16, color: Colors.white70),
+                  SizedBox(width: 6),
+                  Text('Todas as Categorias'),
+                ],
+              ),
             ),
             ...sortedCategories.map((cat) {
               final info = CategoryHelper.getInfo(cat);

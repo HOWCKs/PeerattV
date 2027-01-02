@@ -13,10 +13,13 @@ dependencies:
   http: ^1.2.2
   provider: ^6.1.2
   shared_preferences: ^2.3.3
+  share_plus: ^10.0.0
   video_player: ^2.9.2
   cached_network_image: ^3.4.1
   chewie: ^1.8.5
   package_info_plus: ^8.0.0
+  html: ^0.15.0
+  webview_flutter: 4.10.0
 
 dev_dependencies:
   flutter_test:
@@ -25,3 +28,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/rede_canais_catalog.json

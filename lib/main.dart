@@ -4,7 +4,12 @@ import 'providers/channel_provider.dart';
 import 'providers/epg_provider.dart';
 import 'providers/favorites_provider.dart';
 import 'providers/recent_channels_provider.dart';
-import 'screens/home_screen.dart';
+import 'providers/rede_canais_provider.dart';
+import 'screens/app_home_screen.dart';
+import 'services/navigation_feedback.dart';
+import 'services/rede_canais_snapshot.dart';
+import 'theme/app_theme.dart';
+import 'widgets/tv_navigation_scope.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,26 +27,16 @@ class PeerattVApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => FavoritesProvider()),
         ChangeNotifierProvider(create: (_) => RecentChannelsProvider()),
         ChangeNotifierProvider(create: (_) => EpgProvider()),
+        ChangeNotifierProvider(create: (_) => RedeCanaisProvider(
+              snapshotLoader: loadRedeCanaisSnapshot,
+            )),
       ],
       child: MaterialApp(
-        title: 'PeerattV',
+        title: 'BurnTV',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData.dark(useMaterial3: true).copyWith(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.deepPurple,
-            brightness: Brightness.dark,
-          ),
-          scaffoldBackgroundColor: const Color(0xFF121212),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Color(0xFF1E1E1E),
-            elevation: 0,
-          ),
-          cardTheme: CardTheme(
-            color: const Color(0xFF1E1E1E),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-        home: const HomeScreen(),
+        theme: buildAppTheme(),
+        navigatorObservers: [NavigationFeedbackObserver()],
+        home: const TvNavigationScope(child: AppHomeScreen()),
       ),
     );
   }

@@ -5,6 +5,7 @@ import '../models/enriched_channel.dart';
 import '../providers/epg_provider.dart';
 import '../utils/category_helper.dart';
 import '../utils/country_helper.dart';
+import 'loading_placeholder.dart';
 
 class ChannelCard extends StatelessWidget {
   final EnrichedChannel enrichedChannel;
@@ -25,7 +26,6 @@ class ChannelCard extends StatelessWidget {
     final channel = enrichedChannel.channel;
     final hasStream = enrichedChannel.hasStream;
     final hasHls = enrichedChannel.hasHlsStream;
-    final countryFlag = CountryHelper.getCountryFlag(channel.country);
     final countryName = CountryHelper.getCountryName(channel.country);
 
     return Card(
@@ -56,11 +56,7 @@ class ChannelCard extends StatelessWidget {
                         imageUrl: enrichedChannel.logoUrl!,
                         fit: BoxFit.contain,
                         placeholder: (context, url) => const Center(
-                          child: SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
+                          child: LoadingPlaceholder(size: 24),
                         ),
                         errorWidget: (context, url, error) => const Icon(Icons.tv, color: Colors.white38),
                       )
@@ -95,9 +91,23 @@ class ChannelCard extends StatelessWidget {
                             color: Colors.white10,
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: Text(
-                            '$countryFlag $countryName',
-                            style: const TextStyle(color: Colors.white70, fontSize: 10),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.flag_outlined,
+                                size: 11,
+                                color: Colors.white70,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                countryName,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -212,7 +222,7 @@ class ChannelGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final countryFlag = CountryHelper.getCountryFlag(enrichedChannel.channel.country);
+    final countryCode = CountryHelper.getCountryCode(enrichedChannel.channel.country);
 
     return Card(
       color: const Color(0xFF1E1E1E),
@@ -242,11 +252,7 @@ class ChannelGridCard extends StatelessWidget {
                               imageUrl: enrichedChannel.logoUrl!,
                               fit: BoxFit.contain,
                               placeholder: (c, u) => const Center(
-                                child: SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                ),
+                                child: LoadingPlaceholder(size: 32),
                               ),
                               errorWidget: (c, u, e) => const Icon(Icons.tv, size: 40, color: Colors.white38),
                             )
@@ -282,9 +288,20 @@ class ChannelGridCard extends StatelessWidget {
                         color: Colors.black87,
                         borderRadius: BorderRadius.circular(4),
                       ),
-                      child: Text(
-                        '$countryFlag ${enrichedChannel.channel.country}',
-                        style: const TextStyle(color: Colors.white, fontSize: 10),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.flag_outlined,
+                            size: 11,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            countryCode,
+                            style: const TextStyle(color: Colors.white, fontSize: 10),
+                          ),
+                        ],
                       ),
                     ),
                   ),

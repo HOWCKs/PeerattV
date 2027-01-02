@@ -1,0 +1,308 @@
+name: Build APK with Kodi runtime
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: "ID de um artifact Kodi existente para publicar sem recompilar"
+        required: false
+        type: string
+        default: ""
+      abi:
+        description: "ABI nativa do Kodi e do Flutter"
+        required: false
+        type: choice
+        options:
+          - armeabi-v7a
+          - arm64-v8a
+        default: armeabi-v7a
+      asset_name:
+        description: "Nome do asset ao publicar um artifact existente (32 bits usa sufixo -32 por padrão)"
+        required: false
+        type: string
+        default: ""
+  pull_request:
+    paths:
+      - '.github/workflows/build-kodi-apk.yml'
+      - 'tools/kodi/**'
+      - 'android/app/src/main/kotlin/com/howcks/peerattv/kodi/**'
+      - 'android/app/src/main/java/**'
+      - 'android/app/src/main/res/**'
+      - 'android/app/src/main/AndroidManifest.xml'
+      - 'lib/**'
+      - 'test/**'
+      - 'pubspec.yaml'
+      - 'docs/kodi-android.md'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.artifact_id == null || github.event.inputs.artifact_id == '' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    env:
+      KODI_TAG: 21.3-Omega
+      KODI_JOBS: 2
+      KODI_ABI: "${{ github.event.inputs.abi || 'armeabi-v7a' }}"
+      FLUTTER_TARGET: "${{ github.event.inputs.abi == 'arm64-v8a' && 'android-arm64' || 'android-arm' }}"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.24.5
+          cache: true
+
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            autoconf bison binutils build-essential curl flex gawk git gperf \
+            lib32stdc++6 lib32z1 lib32z1-dev libcurl4-openssl-dev \
+            unzip zip zlib1g-dev cmake ninja-build python3
+
+      - name: Install Android SDK and Kodi NDK
+        run: |
+          set -euo pipefail
+          exec > >(tee "$RUNNER_TEMP/sdk-install.log") 2>&1
+          if [[ -z "${ANDROID_HOME:-}" || ! -d "$ANDROID_HOME" ]]; then
+            ANDROID_HOME=/usr/local/lib/android/sdk
+          fi
+          if [[ ! -d "$ANDROID_HOME" ]]; then
+            echo "Android SDK not found at $ANDROID_HOME" >&2
+            exit 1
+          fi
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$ANDROID_HOME" -type f -path '*/bin/sdkmanager' -print -quit)"
+          fi
+          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
+            echo "sdkmanager was not found under $ANDROID_HOME" >&2
+            exit 1
+          fi
+          export PATH="$(dirname "$SDKMANAGER"):$ANDROID_HOME/platform-tools:$PATH"
+          echo "Using Android SDK: $ANDROID_HOME"
+          echo "Using sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
+            platform-tools \
+            "platforms;android-34" \
+            "build-tools;33.0.1" \
+            "ndk;21.4.7075529"
+          "$ANDROID_HOME/platform-tools/adb" version
+
+      - name: Create debug signing key
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          if [[ ! -f "$HOME/.android/debug.keystore" ]]; then
+            keytool -genkey -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -alias androiddebugkey \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -storepass android -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000
+          fi
+
+      - name: Test Android integration staging
+        run: python3 -m unittest discover -s tools/kodi -p 'test_*.py' -v
+
+      - name: Flutter dependencies, analysis and tests
+        run: |
+          set -euo pipefail
+          exec > >(tee "$RUNNER_TEMP/flutter-tests.log") 2>&1
+          flutter config --android-sdk "$ANDROID_HOME"
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test --reporter=expanded
+
+      - name: Build official Kodi runtime
+        run: |
+          set -o pipefail
+          bash tools/kodi/build-runtime.sh 2>&1 | tee "$RUNNER_TEMP/kodi-runtime.log"
+
+      - name: Stage Flutter and Kodi in one Android application
+        run: |
+          set -euo pipefail
+          python3 tools/kodi/integrate_android.py \
+            --kodi-project "$RUNNER_TEMP/kodi-build/tools/android/packaging/xbmc" \
+            --peerattv-root "$GITHUB_WORKSPACE" \
+            --output "$RUNNER_TEMP/peerattv-kodi-app"
+          rm -rf android/app
+          cp -a "$RUNNER_TEMP/peerattv-kodi-app" android/app
+          python3 tools/kodi/verify_staged_manifest.py android/app/src/main/AndroidManifest.xml
+
+      - name: Build PeerattV APK with Kodi payload
+        run: |
+          set -o pipefail
+          flutter build apk --release --target-platform "$FLUTTER_TARGET" --verbose \
+            2>&1 | tee "$RUNNER_TEMP/flutter-kodi-build.log"
+
+      - name: Verify runtime files in APK
+        run: |
+          set -euo pipefail
+          APK_DIR=build/app/outputs/flutter-apk
+          APK="$APK_DIR/app-release.apk"
+          if [[ ! -s "$APK" ]]; then
+            APK="$(find "$APK_DIR" -maxdepth 1 -type f -name 'app-*-release.apk' -print -quit)"
+          fi
+          test -s "$APK"
+          unzip -Z1 "$APK" > "$RUNNER_TEMP/apk-contents.txt"
+          grep -q "^lib/$KODI_ABI/libkodi.so$" "$RUNNER_TEMP/apk-contents.txt"
+          grep -q "^lib/$KODI_ABI/libpeerattv_diagnostics.so$" "$RUNNER_TEMP/apk-contents.txt"
+          grep -q "^lib/$KODI_ABI/libflutter.so$" "$RUNNER_TEMP/apk-contents.txt"
+          grep -q "^lib/$KODI_ABI/libapp.so$" "$RUNNER_TEMP/apk-contents.txt"
+          grep -q '^assets/addons/' "$RUNNER_TEMP/apk-contents.txt"
+          grep -q '^assets/flutter_assets/' "$RUNNER_TEMP/apk-contents.txt"
+
+          rm -rf "$RUNNER_TEMP/apk-libs"
+          mkdir -p "$RUNNER_TEMP/apk-libs"
+          unzip -q "$APK" 'lib/*' -d "$RUNNER_TEMP/apk-libs"
+          while IFS= read -r library; do
+            header="$(readelf -h "$library")"
+            case "$KODI_ABI" in
+              armeabi-v7a)
+                grep -q 'Class:[[:space:]]*ELF32' <<<"$header"
+                grep -q 'Machine:[[:space:]]*ARM' <<<"$header"
+                ;;
+              arm64-v8a)
+                grep -q 'Class:[[:space:]]*ELF64' <<<"$header"
+                grep -q 'Machine:[[:space:]]*AArch64' <<<"$header"
+                ;;
+            esac
+          done < <(find "$RUNNER_TEMP/apk-libs/lib" -type f -name '*.so' -print)
+          if find "$RUNNER_TEMP/apk-libs/lib" -mindepth 1 -maxdepth 1 -type d \
+            ! -name "$KODI_ABI" | grep -q .; then
+            echo "APK contains native libraries for an unexpected ABI" >&2
+            exit 1
+          fi
+          cp "$APK" "$RUNNER_TEMP/peerattv-kodi-release.apk"
+          sha256sum "$APK" | tee "$RUNNER_TEMP/apk-sha256.txt"
+          echo "APK contains Kodi, Flutter and Dart runtime files for $KODI_ABI"
+
+      - name: Upload APK with Kodi runtime
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: peerattv-apk-kodi-release
+          path: ${{ runner.temp }}/peerattv-kodi-release.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Show failure diagnostics
+        if: failure()
+        run: |
+          set +e
+          for file in \
+            "$RUNNER_TEMP/sdk-install.log" \
+            "$RUNNER_TEMP/flutter-tests.log" \
+            "$RUNNER_TEMP/kodi-runtime.log" \
+            "$RUNNER_TEMP/flutter-kodi-build.log"; do
+            if [[ -f "$file" ]]; then
+              echo "===== $file =====" | tee -a "$GITHUB_STEP_SUMMARY"
+              tail -120 "$file" | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kodi-build-diagnostics
+          path: |
+            ${{ runner.temp }}/kodi-build-info.txt
+            ${{ runner.temp }}/sdk-install.log
+            ${{ runner.temp }}/flutter-tests.log
+            ${{ runner.temp }}/kodi-runtime.log
+            ${{ runner.temp }}/flutter-kodi-build.log
+            ${{ runner.temp }}/apk-contents.txt
+            ${{ runner.temp }}/apk-sha256.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+  publish-existing:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.artifact_id != null && github.event.inputs.artifact_id != '' }}
+    name: Publish existing Kodi APK as release asset
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ARTIFACT_ID: ${{ github.event.inputs.artifact_id }}
+      ASSET_NAME: "${{ github.event.inputs.asset_name || (github.event.inputs.abi == 'armeabi-v7a' && 'peerattv-kodi-release-32.apk' || 'peerattv-kodi-release.apk') }}"
+    steps:
+      - name: Download and validate existing APK artifact
+        run: |
+          set -euo pipefail
+          archive_url="https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip"
+          location="$(
+            curl -sS -D - -o /dev/null \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              "$archive_url" |
+              awk 'tolower($1) == "location:" { sub(/\r$/, "", $2); print $2 }'
+          )"
+          test -n "$location"
+          curl -fL "$location" -o "$RUNNER_TEMP/kodi-artifact.zip"
+          unzip -t "$RUNNER_TEMP/kodi-artifact.zip"
+          mkdir -p "$RUNNER_TEMP/kodi-release"
+          unzip -j "$RUNNER_TEMP/kodi-artifact.zip" '*.apk' -d "$RUNNER_TEMP/kodi-release"
+          apk="$(find "$RUNNER_TEMP/kodi-release" -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$apk"
+          [[ "$ASSET_NAME" == *.apk && "$ASSET_NAME" != */* ]]
+
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/publish-apk-contents.txt"
+          detected_abi=""
+          if grep -q '^lib/armeabi-v7a/' "$RUNNER_TEMP/publish-apk-contents.txt"; then
+            detected_abi="armeabi-v7a"
+          fi
+          if grep -q '^lib/arm64-v8a/' "$RUNNER_TEMP/publish-apk-contents.txt"; then
+            if [[ -n "$detected_abi" ]]; then
+              echo "APK contains multiple native ABIs; refusing ambiguous publication" >&2
+              exit 1
+            fi
+            detected_abi="arm64-v8a"
+          fi
+          if [[ -z "$detected_abi" ]]; then
+            echo "Could not detect the APK native ABI" >&2
+            exit 1
+          fi
+          if [[ "$detected_abi" == "armeabi-v7a" && "$ASSET_NAME" == "peerattv-kodi-release.apk" ]]; then
+            echo "Refusing to overwrite the public ARM64 asset with a 32-bit APK; use peerattv-kodi-release-32.apk" >&2
+            exit 1
+          fi
+          if [[ "$detected_abi" == "arm64-v8a" && "$ASSET_NAME" == "peerattv-kodi-release-32.apk" ]]; then
+            echo "Refusing to overwrite the 32-bit asset with an ARM64 APK" >&2
+            exit 1
+          fi
+          echo "Detected APK ABI: $detected_abi; asset: $ASSET_NAME"
+          cp "$apk" "$RUNNER_TEMP/$ASSET_NAME"
+          sha256sum "$RUNNER_TEMP/$ASSET_NAME"
+
+      - name: Create or update GitHub release
+        run: |
+          set -euo pipefail
+          tag="kodi-runtime-v1"
+          asset="$RUNNER_TEMP/$ASSET_NAME"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" "$asset" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "PeerattV Kodi runtime" \
+              --notes "APK com runtime Kodi oficial integrado. Source artifact: $ARTIFACT_ID. Commit: $GITHUB_SHA" \
+              --target "$GITHUB_SHA"
+          fi
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,name,assets,url

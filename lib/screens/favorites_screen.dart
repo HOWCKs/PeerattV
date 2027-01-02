@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/channel_provider.dart';
 import '../providers/favorites_provider.dart';
+import '../widgets/app_page_route.dart';
 import '../widgets/channel_card.dart';
 import '../widgets/error_view.dart';
 import 'player_screen.dart';
@@ -49,7 +50,10 @@ class FavoritesScreen extends StatelessWidget {
         builder: (context, channelProvider, favProvider, _) {
           final favIds = favProvider.favorites;
           if (favIds.isEmpty) {
-            return const EmptyView(message: 'Você ainda não tem favoritos.\nMarque canais com ❤️ na tela inicial.');
+            return const EmptyView(
+              message: 'Você ainda não tem favoritos.\n'
+                  'Use o ícone de favorito nos canais.',
+            );
           }
 
           final allChannels = channelProvider.allChannels;
@@ -75,7 +79,9 @@ class FavoritesScreen extends StatelessWidget {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => PlayerScreen(enrichedChannel: enriched)),
+                      AppPageRoute<void>(
+                        builder: (_) => PlayerScreen(enrichedChannel: enriched),
+                      ),
                     );
                   },
                   onFavoriteToggle: () => favProvider.toggleFavorite(enriched.channel.id),

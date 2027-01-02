@@ -6,7 +6,7 @@ import '../providers/channel_provider.dart';
 import '../providers/epg_provider.dart';
 import '../providers/favorites_provider.dart';
 import '../providers/recent_channels_provider.dart';
-import '../utils/country_helper.dart';
+import '../widgets/app_page_route.dart';
 import '../widgets/channel_card.dart';
 import '../widgets/error_view.dart';
 import '../widgets/loading_view.dart';
@@ -56,7 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Icon(Icons.live_tv, color: Colors.deepPurpleAccent),
             SizedBox(width: 8),
-            Text('PeerattV', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text('BurnTV', style: TextStyle(fontWeight: FontWeight.bold)),
           ],
         ),
         actions: [
@@ -70,7 +70,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const FavoritesScreen()),
+                AppPageRoute<void>(builder: (_) => const FavoritesScreen()),
               );
             },
             tooltip: 'Favoritos',
@@ -204,8 +204,6 @@ class _HomeScreenState extends State<HomeScreen> {
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final enriched = recentChannels[index];
-                final flag = CountryHelper.getCountryFlag(enriched.channel.country);
-
                 return ActionChip(
                   avatar: enriched.logoUrl != null
                       ? ClipRRect(
@@ -218,7 +216,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             errorWidget: (_, __, ___) => const Icon(Icons.tv, size: 14),
                           ),
                         )
-                      : Text(flag, style: const TextStyle(fontSize: 12)),
+                      : const Icon(Icons.flag_outlined, size: 14, color: Colors.white70),
                   label: Text(
                     enriched.channel.name,
                     style: const TextStyle(color: Colors.white, fontSize: 11),
@@ -244,7 +242,11 @@ class _HomeScreenState extends State<HomeScreen> {
     switch (state) {
       case ChannelLoadState.initial:
       case ChannelLoadState.loading:
-        return const LoadingView();
+        return LoadingView(
+          message: 'Carregando canais IPTV...',
+          variant: LoadingViewVariant.skeleton,
+          isGrid: _isGrid,
+        );
       case ChannelLoadState.error:
         return ErrorView(
           message: provider.errorMessage ?? 'Erro ao carregar canais',
@@ -306,7 +308,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openPlayer(BuildContext context, EnrichedChannel enriched) {
     Navigator.push(
       context,
-      MaterialPageRoute(
+      AppPageRoute<void>(
         builder: (_) => PlayerScreen(enrichedChannel: enriched),
       ),
     );

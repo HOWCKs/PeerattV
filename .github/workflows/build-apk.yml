@@ -6,9 +6,30 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      inspect_run_id:
+        description: Run com artifact de diagnostics; preenche para inspecionar sem build
+        required: false
+        default: ""
+        type: string
+      inspect_artifact_name:
+        description: Nome do artifact de diagnostics
+        required: false
+        default: kodi-build-diagnostics
+        type: string
+      inspect_file_name:
+        description: Arquivo do artifact a emitir
+        required: false
+        default: kodi-runtime.log
+        type: string
+
+permissions:
+  actions: read
+  contents: write
 
 jobs:
   build:
+    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.inspect_run_id == '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,8 +44,53 @@ jobs:
           cache: true
 
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter test --reporter=expanded
+      - name: Analyze Flutter
+        shell: bash
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos --no-fatal-warnings > analyze_output.txt 2>&1
+          status=$?
+          cat analyze_output.txt
+          if [[ "$status" -ne 0 ]]; then
+            {
+              echo '## Flutter analyze output'
+              sed -n '1,500p' analyze_output.txt
+            } >> "$GITHUB_STEP_SUMMARY"
+            STATUS="$status" python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          text = Path("analyze_output.txt").read_text(errors="replace")[:50000]
+          text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::error title=Flutter analyze (exit {os.environ['STATUS']})::{text}")
+          PY
+          fi
+          exit "$status"
+      - name: Run tests
+        shell: bash
+        run: |
+          set +e
+          flutter test --reporter=expanded > test_output.txt 2>&1
+          status=$?
+          cat test_output.txt
+          if [ "$status" -ne 0 ]; then
+            {
+              echo '## Flutter test failure summary'
+              grep -E -A 8 -B 3 'FAIL|Expected|Actual|Error|Exception|Test failed|✗|×' test_output.txt | head -200
+            } >> "$GITHUB_STEP_SUMMARY"
+            TEST_STATUS="$status" python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          text = Path("test_output.txt").read_text(errors="replace")[-12000:]
+          for index in range(0, len(text), 1000):
+              chunk = text[index:index + 1000]
+              chunk = chunk.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              part = index // 1000 + 1
+              print(f"::error title=Flutter tests part {part} (exit {os.environ['TEST_STATUS']})::{chunk}")
+          PY
+          fi
+          exit "$status"
 
       - name: Build APK
         run: |
@@ -39,17 +105,48 @@ jobs:
           find build -name "*.apk" || echo "no apk found"
 
       - name: Upload APK
-        if: always()
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: peerattv-apk-release
           path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: warn
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Upload error log TXT
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: build-error-log
-          path: build_error.txt
+          path: |
+            analyze_output.txt
+            build_error.txt
+            test_output.txt
           if-no-files-found: warn
+
+      - name: Publish APK to GitHub Release
+        if: success() && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: PeerattV APK (latest)
+          target_commitish: ${{ github.sha }}
+          files: build/app/outputs/flutter-apk/app-release.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  inspect:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.inspect_run_id != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download existing diagnostics artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.inspect_artifact_name }}
+          path: diagnostics
+          run-id: ${{ inputs.inspect_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+      - name: Emit selected log excerpt
+        run: python3 tools/ci_annotate_log.py --directory diagnostics --file "${{ inputs.inspect_file_name }}" --tail 10000 --chunk 1000

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/enriched_channel.dart';
-import '../models/epg_program.dart';
 import '../providers/epg_provider.dart';
 import '../utils/category_helper.dart';
 import 'epg_timeline_sheet.dart';
+import 'loading_placeholder.dart';
 
 class EpgNowPlayingCard extends StatefulWidget {
   final EnrichedChannel enrichedChannel;
@@ -62,11 +62,7 @@ class _EpgNowPlayingCardState extends State<EpgNowPlayingCard> {
             ),
             child: const Row(
               children: [
-                SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                const LoadingPlaceholder(size: 18, icon: Icons.schedule),
                 SizedBox(width: 10),
                 Text(
                   'Carregando guia de programação (EPG)...',

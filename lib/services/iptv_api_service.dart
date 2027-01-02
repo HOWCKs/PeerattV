@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import '../models/channel.dart';
 import '../models/stream.dart';
 import '../models/logo.dart';
+import 'api_config.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -15,12 +16,16 @@ class ApiException implements Exception {
 }
 
 class IptvApiService {
-  static const String _baseUrl = 'https://iptv-org.github.io/api';
   static const Duration _timeout = Duration(seconds: 15);
 
   final http.Client _client;
+  final String _baseUrl;
 
-  IptvApiService({http.Client? client}) : _client = client ?? http.Client();
+  IptvApiService({http.Client? client, String? baseUrl})
+      : _client = client ?? http.Client(),
+        _baseUrl = ApiConfig.normalizeIptvBaseUrl(
+          baseUrl ?? ApiConfig.iptvBaseUrl,
+        );
 
   Future<List<Channel>> fetchChannels() async {
     final url = Uri.parse('$_baseUrl/channels.json');

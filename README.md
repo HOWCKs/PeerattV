@@ -38,6 +38,13 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
   - Cache local completo com timestamp.
   - Fallback automático para dados em cache quando a conexão falhar ou houver degradação em serviços externos.
 
+## GradeCanais / RedeCanais
+
+- A busca de GradeCanais filtra nome, categoria e descrição, ignorando acentos.
+- `assets/rede_canais_catalog.json` é um snapshot somente de metadados (nome, grupo, descrição SEO, ETV e URLs oficiais); ele não contém streams nem URLs HLS.
+- A reprodução usa primeiro somente um HLS com `authorizedHlsUrl` explícito. Sem essa autorização, abre o player oficial do RedeCanais dentro do aplicativo: WebView no Android e iframe embutido na versão web. Não há redirecionamento para assistir em outro player ou navegador.
+- Se a fonte bloquear a embed ou a reprodução oficial falhar, o aplicativo informa a indisponibilidade em vez de simular um stream.
+
 ## Tecnologias
 
 - Flutter estável (3.24+)
@@ -48,6 +55,10 @@ O aplicativo consome a API pública do [iptv-org](https://github.com/iptv-org/ip
 - `video_player` + `chewie` para HLS
 - `provider` para gerenciamento de estado reativo
 - `cached_network_image` para logos
+
+## Kodi isolado no Android (estrutura)
+
+A home e a sidebar possuem o cartão **Kodi Isolado**, que abre uma tela de controle com botões para verificar o runtime, abrir o Kodi, listar/executar add-ons já instalados e parar players de vídeo. A ponte usa um canal nativo para abrir a Activity Kodi do próprio APK e JSON-RPC para as operações. O payload nativo do Kodi **ainda não está empacotado**; portanto, player e add-ons não são anunciados como funcionando até o build e os testes no dispositivo. A versão web não usa `localhost` e mantém o player atual. Consulte [docs/kodi-android.md](docs/kodi-android.md) para o passo a passo de teste, arquitetura, payload e validação obrigatória.
 
 ## Estrutura
 
@@ -129,6 +140,11 @@ Workflows em `.github/workflows/`:
 - `build-apk.yml`: Compilação, análise, testes e geração do artefato APK Release.
 - `deploy-web.yml`: Deploy automatizado da versão web.
 - `codeql.yml`: Varredura e análise estática de segurança.
+- `deploy-worker.yml`: Testes e deploy opcional do Worker Cloudflare de metadados.
+
+## GitHub + Cloudflare Worker
+
+O diretório `worker/` contém um Worker de somente metadados para o catálogo público do iptv-org, com cache, CORS, timeout e lista fixa de endpoints. Ele não faz proxy de vídeo nem executa scripts de páginas externas. Para ativar o acesso web pelo Worker, configure `WORKER_API_URL` e as credenciais do Cloudflare conforme `worker/README.md`. Sem essa variável, o APK e o build web mantêm o endpoint direto do iptv-org.
 
 ## Licença e responsabilidade
 
