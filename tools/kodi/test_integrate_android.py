@@ -21,6 +21,7 @@ class IntegrateAndroidTest(unittest.TestCase):
         lib = project / "lib" / "arm64-v8a"
         lib.mkdir(parents=True)
         (lib / "libkodi.so").write_bytes(b"test-native-library")
+        (lib / "libpeerattv_diagnostics.so").write_bytes(b"test-diagnostics")
         (project / "assets" / "addons").mkdir(parents=True)
         (project / "res" / "values").mkdir(parents=True)
         (project / "res" / "values" / "colors.xml").write_text(
@@ -82,6 +83,31 @@ class IntegrateAndroidTest(unittest.TestCase):
             ]
             self.assertEqual(len(launchers), 1)
             self.assertEqual(launchers[0].get(ANDROID + "name"), ".MainActivity")
+            self.assertTrue(
+                any(
+                    category.get(ANDROID + "name")
+                    == "android.intent.category.LEANBACK_LAUNCHER"
+                    for intent_filter in launchers[0].findall("intent-filter")
+                    for category in intent_filter.findall("category")
+                )
+            )
+            self.assertEqual(
+                manifest.find("application").get(ANDROID + "label"),
+                "BurnTV",
+            )
+            self.assertEqual(
+                manifest.find("application").get(ANDROID + "banner"),
+                "@drawable/tv_banner",
+            )
+            self.assertTrue(
+                (output / "java/com/howcks/peerattv/KodiDiagnosticsOverlay.java").is_file()
+            )
+            self.assertTrue(
+                (output / "java/com/howcks/peerattv/PeerattNativeDiagnostics.java").is_file()
+            )
+            self.assertTrue(
+                (output / "lib/arm64-v8a/libpeerattv_diagnostics.so").is_file()
+            )
             for name in (".Splash", ".Main"):
                 activity = next(
                     item for item in activities if item.get(ANDROID + "name") == name
@@ -92,6 +118,10 @@ class IntegrateAndroidTest(unittest.TestCase):
 
             verify(manifest_path)
             self.assertTrue((output / "build.gradle").is_file())
+            self.assertIn(
+                "applicationId 'com.howcks.peerattv'",
+                (output / "build.gradle").read_text(),
+            )
             self.assertFalse((output / "build.gradle.kts").exists())
             self.assertTrue(
                 (output / "src/main/kotlin/com/howcks/peerattv/MainActivity.kt").is_file()
@@ -99,6 +129,14 @@ class IntegrateAndroidTest(unittest.TestCase):
             self.assertTrue(
                 (output / "src/main/res/mipmap-xxhdpi/peerattv_ic_launcher.png").is_file()
             )
+
+    def test_rejects_missing_native_diagnostics_library(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            project = self.make_kodi_project(root)
+            (project / "lib/arm64-v8a/libpeerattv_diagnostics.so").unlink()
+            with self.assertRaisesRegex(ValueError, "libpeerattv_diagnostics"):
+                stage(project, ROOT, root / "output")
 
     def test_rejects_kodi_generated_with_another_package(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

@@ -125,8 +125,14 @@ def merge_manifest(kodi_manifest: Path, peerattv_manifest: Path, output: Path) -
     # Keep the Flutter application class and identity while retaining all Kodi
     # components generated from the official Android manifest.
     kodi_app.set(A + "name", "${applicationName}")
-    kodi_app.set(A + "label", "PeerattV")
+    kodi_app.set(A + "label", "BurnTV")
     kodi_app.set(A + "icon", "@mipmap/peerattv_ic_launcher")
+    # Android TV uses the application banner for the Leanback launcher. Keep
+    # the PeerattV banner instead of silently retaining Kodi's own banner.
+    for attribute in ("banner", "logo"):
+        value = peer_app.get(A + attribute)
+        if value is not None:
+            kodi_app.set(A + attribute, value)
 
     existing_metadata = {
         android_name(item) for item in kodi_app.findall("meta-data")
@@ -191,6 +197,13 @@ def copy_peerattv_sources(peerattv_root: Path, output: Path) -> None:
         raise ValueError(f"Missing Flutter Kotlin sources: {kotlin_source}")
     copy_directory(kotlin_source, output / "src" / "main" / "kotlin")
 
+    # Kodi's generated Gradle project compiles java/ as a source root. Copy
+    # PeerattV Java diagnostics into that same root so the overlay is present
+    # in both the standalone Flutter build and the combined Kodi APK.
+    java_source = app_root / "src" / "main" / "java"
+    if java_source.is_dir():
+        copy_directory(java_source, output / "java")
+
     # Keep Kodi's generated resources and add PeerattV resources under a
     # separate source directory.  Prefix icons/styles to avoid resource-name
     # collisions with Kodi's own launcher and theme resources.
@@ -249,6 +262,11 @@ def stage(kodi_project: Path, peerattv_root: Path, output: Path) -> None:
         )
     if not list((kodi_project / "lib").rglob("libkodi.so")):
         raise ValueError("The generated Kodi project does not contain libkodi.so")
+    if not list((kodi_project / "lib").rglob("libpeerattv_diagnostics.so")):
+        raise ValueError(
+            "The generated Kodi project does not contain "
+            "libpeerattv_diagnostics.so; rebuild with the diagnostics runtime"
+        )
 
     if output.exists():
         shutil.rmtree(output)

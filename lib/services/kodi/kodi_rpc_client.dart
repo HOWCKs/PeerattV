@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'kodi_diagnostics.dart';
 import 'kodi_types.dart';
 
 /// Cliente JSON-RPC 2.0 para o servidor local do Kodi.
@@ -13,14 +14,17 @@ class KodiRpcClient {
   KodiRpcClient({
     http.Client? client,
     Uri? endpoint,
+    KodiDiagnosticStore? diagnostics,
     this.timeout = const Duration(seconds: 5),
   })  : _client = client ?? http.Client(),
         _endpoint =
             endpoint ?? Uri.parse('http://127.0.0.1:8080/jsonrpc'),
+        _diagnostics = diagnostics,
         _ownsClient = client == null;
 
   final http.Client _client;
   final Uri _endpoint;
+  final KodiDiagnosticStore? _diagnostics;
   final bool _ownsClient;
   final Duration timeout;
   int _nextId = 1;
@@ -34,9 +38,10 @@ class KodiRpcClient {
     try {
       final result = await call('JSONRPC.Version');
       return result is Map && result['version'] is Map;
-    } on KodiBridgeException {
-      return false;
-    } on FormatException {
+    } catch (error) {
+      // A disponibilidade continua sendo false, mas a causa fica registrada
+      // para a tela de diagnóstico em vez de ser apenas silenciada.
+      _diagnostics?.recordError(error, operation: 'isAvailable');
       return false;
     }
   }

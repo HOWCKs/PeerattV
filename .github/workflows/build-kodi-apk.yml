@@ -17,15 +17,21 @@ on:
           - arm64-v8a
         default: armeabi-v7a
       asset_name:
-        description: "Nome do asset ao publicar um artifact existente"
+        description: "Nome do asset ao publicar um artifact existente (32 bits usa sufixo -32 por padrão)"
         required: false
         type: string
-        default: "peerattv-kodi-release.apk"
+        default: ""
   pull_request:
     paths:
       - '.github/workflows/build-kodi-apk.yml'
       - 'tools/kodi/**'
       - 'android/app/src/main/kotlin/com/howcks/peerattv/kodi/**'
+      - 'android/app/src/main/java/**'
+      - 'android/app/src/main/res/**'
+      - 'android/app/src/main/AndroidManifest.xml'
+      - 'lib/**'
+      - 'test/**'
+      - 'pubspec.yaml'
       - 'docs/kodi-android.md'
 
 permissions:
@@ -59,7 +65,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            autoconf bison build-essential curl flex gawk git gperf \
+            autoconf bison binutils build-essential curl flex gawk git gperf \
             lib32stdc++6 lib32z1 lib32z1-dev libcurl4-openssl-dev \
             unzip zip zlib1g-dev cmake ninja-build python3
 
@@ -154,10 +160,33 @@ jobs:
           test -s "$APK"
           unzip -Z1 "$APK" > "$RUNNER_TEMP/apk-contents.txt"
           grep -q "^lib/$KODI_ABI/libkodi.so$" "$RUNNER_TEMP/apk-contents.txt"
+          grep -q "^lib/$KODI_ABI/libpeerattv_diagnostics.so$" "$RUNNER_TEMP/apk-contents.txt"
           grep -q "^lib/$KODI_ABI/libflutter.so$" "$RUNNER_TEMP/apk-contents.txt"
           grep -q "^lib/$KODI_ABI/libapp.so$" "$RUNNER_TEMP/apk-contents.txt"
           grep -q '^assets/addons/' "$RUNNER_TEMP/apk-contents.txt"
           grep -q '^assets/flutter_assets/' "$RUNNER_TEMP/apk-contents.txt"
+
+          rm -rf "$RUNNER_TEMP/apk-libs"
+          mkdir -p "$RUNNER_TEMP/apk-libs"
+          unzip -q "$APK" 'lib/*' -d "$RUNNER_TEMP/apk-libs"
+          while IFS= read -r library; do
+            header="$(readelf -h "$library")"
+            case "$KODI_ABI" in
+              armeabi-v7a)
+                grep -q 'Class:[[:space:]]*ELF32' <<<"$header"
+                grep -q 'Machine:[[:space:]]*ARM' <<<"$header"
+                ;;
+              arm64-v8a)
+                grep -q 'Class:[[:space:]]*ELF64' <<<"$header"
+                grep -q 'Machine:[[:space:]]*AArch64' <<<"$header"
+                ;;
+            esac
+          done < <(find "$RUNNER_TEMP/apk-libs/lib" -type f -name '*.so' -print)
+          if find "$RUNNER_TEMP/apk-libs/lib" -mindepth 1 -maxdepth 1 -type d \
+            ! -name "$KODI_ABI" | grep -q .; then
+            echo "APK contains native libraries for an unexpected ABI" >&2
+            exit 1
+          fi
           cp "$APK" "$RUNNER_TEMP/peerattv-kodi-release.apk"
           sha256sum "$APK" | tee "$RUNNER_TEMP/apk-sha256.txt"
           echo "APK contains Kodi, Flutter and Dart runtime files for $KODI_ABI"
@@ -213,7 +242,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       ARTIFACT_ID: ${{ github.event.inputs.artifact_id }}
-      ASSET_NAME: "${{ github.event.inputs.asset_name || 'peerattv-kodi-release.apk' }}"
+      ASSET_NAME: "${{ github.event.inputs.asset_name || (github.event.inputs.abi == 'armeabi-v7a' && 'peerattv-kodi-release-32.apk' || 'peerattv-kodi-release.apk') }}"
     steps:
       - name: Download and validate existing APK artifact
         run: |
@@ -233,6 +262,32 @@ jobs:
           apk="$(find "$RUNNER_TEMP/kodi-release" -maxdepth 1 -type f -name '*.apk' -print -quit)"
           test -n "$apk"
           [[ "$ASSET_NAME" == *.apk && "$ASSET_NAME" != */* ]]
+
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/publish-apk-contents.txt"
+          detected_abi=""
+          if grep -q '^lib/armeabi-v7a/' "$RUNNER_TEMP/publish-apk-contents.txt"; then
+            detected_abi="armeabi-v7a"
+          fi
+          if grep -q '^lib/arm64-v8a/' "$RUNNER_TEMP/publish-apk-contents.txt"; then
+            if [[ -n "$detected_abi" ]]; then
+              echo "APK contains multiple native ABIs; refusing ambiguous publication" >&2
+              exit 1
+            fi
+            detected_abi="arm64-v8a"
+          fi
+          if [[ -z "$detected_abi" ]]; then
+            echo "Could not detect the APK native ABI" >&2
+            exit 1
+          fi
+          if [[ "$detected_abi" == "armeabi-v7a" && "$ASSET_NAME" == "peerattv-kodi-release.apk" ]]; then
+            echo "Refusing to overwrite the public ARM64 asset with a 32-bit APK; use peerattv-kodi-release-32.apk" >&2
+            exit 1
+          fi
+          if [[ "$detected_abi" == "arm64-v8a" && "$ASSET_NAME" == "peerattv-kodi-release-32.apk" ]]; then
+            echo "Refusing to overwrite the 32-bit asset with an ARM64 APK" >&2
+            exit 1
+          fi
+          echo "Detected APK ABI: $detected_abi; asset: $ASSET_NAME"
           cp "$apk" "$RUNNER_TEMP/$ASSET_NAME"
           sha256sum "$RUNNER_TEMP/$ASSET_NAME"
 

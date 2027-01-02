@@ -1,0 +1,62 @@
+REQUISITOS — BURNTV/KODI: EXECUÇÃO, PERMANÊNCIA E DIAGNÓSTICO
+=============================================================
+
+Origem: solicitação do usuário em 31/12/2026.
+
+1. CORRIGIR O RUN DO KODI
+   - Investigar e corrigir o crash relatado no APK Android de 32 bits
+     (armeabi-v7a), quando a tela do Kodi abre e o processo fecha logo em seguida.
+   - A causa exata ainda depende do logcat/relatório nativo do crash; não presumir
+     que seja apenas um problema de compilação.
+   - Produzir/validar um APK novo para armeabi-v7a, preservando o APK ARM64
+     público e usando um asset 32 bits separado.
+   - Build bem-sucedido não comprova instalação, abertura ou playback.
+
+2. PERMANÊNCIA CONFIRMADA
+   - Significado escolhido no questionário: estabilidade do processo.
+   - Evitar crashes e manter o runtime Kodi ativo e estável; não se limita a
+     permanência em primeiro plano ou retomada após reiniciar.
+
+3. CAPTURA DE LOGS E ERROS
+   - Registrados no aplicativo, com tela e recurso de compartilhar/exportar.
+   - Informar a causa do erro ou crash de forma explícita e compreensível.
+   - Questionário Confirmado: captura completa, incluindo SIGSEGV e SIGABRT.
+   - Implementado: eventos Flutter/Java persistidos, handler nativo para
+     SIGSEGV/SIGABRT/SIGBUS/SIGILL/SIGFPE, deduplicação e exportação.
+
+4. LAYOUT SOBREPOSTO E INFORMAÇÕES DE RUNTIME
+   - Layout sobre a tela nativa do Kodi assim que ele iniciar.
+   - Campos confirmados: status, tempo desde a inicialização e último erro.
+   - Implementado no overlay Java anexado à Activity nativa, sem permissão
+     SYSTEM_ALERT_WINDOW.
+
+5. SUPORTE A ANDROID TV
+   - Escopo confirmado: todos os ambientes.
+   - Navegação por D-pad/controle remoto nas telas Flutter.
+   - Launcher Leanback no MainActivity.
+   - Decisão confirmada: somente o Kodi nativo recebe o controle remoto quando
+     está em primeiro plano; o Flutter não intercepta essas teclas.
+
+6. IDENTIDADE VISUAL BURNTV
+   - Decisão confirmada: trocar somente o nome visível para BurnTV.
+   - Preservar o package/applicationId com.howcks.peerattv; não renomear assets
+     públicos nem a identidade Android nesta versão.
+
+7. REGISTRO E QUESTIONÁRIO
+   - Manter este briefing em arquivo .txt no workspace.
+   - Abrir questionnaire no chat sempre que houver dúvida antes de implementar.
+
+STATUS DA IMPLEMENTAÇÃO NESTA ETAPA
+- Código e estrutura de diagnóstico, overlay, TV/Leanback e build foram escritos.
+- Patch dos templates Kodi foi testado contra os templates reais 21.3-Omega.
+- Testes Python de staging/patch e validações XML/script estão sendo executados.
+- Flutter/Dart, Java/Android e compilação NDK ainda precisam ser validados no CI.
+- A causa real do crash, a instalação e o playback continuam pendentes de
+  logcat e teste em dispositivo ARM de 32 bits.
+
+PENDÊNCIAS ATUAIS
+- Obter logcat do crash atual (FATAL EXCEPTION, UnsatisfiedLinkError, SIGABRT
+  ou SIGSEGV), com modelo do dispositivo e versão do Android.
+- Executar Flutter analyze/test, build Gradle/Kodi e verificar ELF/APK ARM32.
+- Validar instalação, abertura do Kodi, overlay, navegação por controle e
+  reprodução em um dispositivo Android TV/ARM de 32 bits.

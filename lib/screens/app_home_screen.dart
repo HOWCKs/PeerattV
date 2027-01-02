@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../services/navigation_feedback.dart';
 import '../theme/app_theme.dart';
@@ -69,7 +70,7 @@ class AppHomeScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(width: 12),
                                 const Text(
-                                  'PeerattV',
+                                  'BurnTV',
                                   style: TextStyle(
                                     color: AppColors.text,
                                     fontSize: 24,
@@ -96,6 +97,7 @@ class AppHomeScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 28),
                             _HomeChoiceCard(
+                              autofocus: true,
                               title: 'GradeCanais',
                               subtitle: 'Catálogo em grade, filtros e favoritos.',
                               icon: Icons.grid_view_rounded,
@@ -181,7 +183,7 @@ class _HomeSidebar extends StatelessWidget {
                 Icon(Icons.live_tv_rounded, color: AppColors.primaryLight),
                 SizedBox(width: 10),
                 Text(
-                  'PeerattV',
+                  'BurnTV',
                   style: TextStyle(
                     color: AppColors.text,
                     fontSize: 18,
@@ -279,6 +281,7 @@ class _HomeChoiceCard extends StatefulWidget {
   final IconData icon;
   final Color color;
   final VoidCallback onTap;
+  final bool autofocus;
 
   const _HomeChoiceCard({
     required this.title,
@@ -286,6 +289,7 @@ class _HomeChoiceCard extends StatefulWidget {
     required this.icon,
     required this.color,
     required this.onTap,
+    this.autofocus = false,
   });
 
   @override
@@ -297,7 +301,20 @@ class _HomeChoiceCardState extends State<_HomeChoiceCard> {
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
+    return Focus(
+      autofocus: widget.autofocus,
+      descendantsAreFocusable: false,
+      onKeyEvent: (node, event) {
+        if ((event is KeyDownEvent || event is KeyRepeatEvent) &&
+            (event.logicalKey == LogicalKeyboardKey.enter ||
+                event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+                event.logicalKey == LogicalKeyboardKey.space)) {
+          widget.onTap();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: MouseRegion(
       onEnter: (_) => setState(() => _hovering = true),
       onExit: (_) => setState(() => _hovering = false),
       child: AnimatedContainer(
@@ -369,6 +386,7 @@ class _HomeChoiceCardState extends State<_HomeChoiceCard> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

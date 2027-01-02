@@ -9,6 +9,7 @@ import 'screens/app_home_screen.dart';
 import 'services/navigation_feedback.dart';
 import 'services/rede_canais_snapshot.dart';
 import 'theme/app_theme.dart';
+import 'widgets/tv_navigation_scope.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,11 +32,11 @@ class PeerattVApp extends StatelessWidget {
             )),
       ],
       child: MaterialApp(
-        title: 'PeerattV',
+        title: 'BurnTV',
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
         navigatorObservers: [NavigationFeedbackObserver()],
-        home: const AppHomeScreen(),
+        home: const TvNavigationScope(child: AppHomeScreen()),
       ),
     );
   }

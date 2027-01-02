@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import com.howcks.peerattv.PeerattNativeDiagnostics
 
 class KodiRuntimeUnavailableException(val code: String, message: String) :
     Exception(message)
@@ -18,6 +19,7 @@ class KodiRuntimeUnavailableException(val code: String, message: String) :
  */
 class KodiHostLauncher(private val activity: Activity) {
     fun start() {
+        PeerattNativeDiagnostics.initialize(activity)
         try {
             Class.forName(RUNTIME_ACTIVITY)
         } catch (error: ClassNotFoundException) {

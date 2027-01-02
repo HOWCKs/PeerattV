@@ -32,6 +32,8 @@ def verify(path: Path) -> None:
     app = root.find("application")
     if app is None:
         raise ValueError("manifest has no application element")
+    if app.get(ANDROID + "label") != "BurnTV":
+        raise ValueError("PeerattV application label must be BurnTV")
     embedding_versions = [
         item.get(ANDROID + "value")
         for item in root.iter("meta-data")
@@ -55,6 +57,20 @@ def verify(path: Path) -> None:
     ]
     if len(launchers) != 1 or launchers[0].get(ANDROID + "name") != ".MainActivity":
         raise ValueError("PeerattV MainActivity must be the only launcher")
+    main_activity = launchers[0]
+    leanback_filters = [
+        intent_filter
+        for intent_filter in main_activity.findall("intent-filter")
+        if any(
+            category.get(ANDROID + "name")
+            == "android.intent.category.LEANBACK_LAUNCHER"
+            for category in intent_filter.findall("category")
+        )
+    ]
+    if not leanback_filters:
+        raise ValueError("PeerattV MainActivity must include LEANBACK_LAUNCHER")
+    if not app.get(ANDROID + "banner"):
+        raise ValueError("PeerattV application must define a TV banner")
     for name in (".Splash", ".Main"):
         matches = [
             activity

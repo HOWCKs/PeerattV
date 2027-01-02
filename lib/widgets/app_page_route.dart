@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 
+import 'tv_navigation_scope.dart';
+
 class AppPageRoute<T> extends MaterialPageRoute<T> {
   AppPageRoute({required WidgetBuilder builder, RouteSettings? settings})
-      : super(builder: builder, settings: settings);
+      : super(
+          builder: (context) => TvNavigationScope(child: builder(context)),
+          settings: settings,
+        );
 
   @override
   Widget buildTransitions(
