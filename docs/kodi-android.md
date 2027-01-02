@@ -73,16 +73,16 @@ Não existe neste trecho um método genérico para instalar ZIP, adicionar repos
 
 ## Payload nativo e build dedicado
 
-O build do payload segue uma versão fixa do código oficial [`xbmc/xbmc`](https://github.com/xbmc/xbmc), não o branch móvel `master`. O workflow dedicado compila a tag `21.3-Omega` para `arm64-v8a` e monta um único APK com:
+O build do payload segue uma versão fixa do código oficial [`xbmc/xbmc`](https://github.com/xbmc/xbmc), não o branch móvel `master`. O workflow dedicado compila a tag `21.3-Omega` para `armeabi-v7a` (32 bits ARM) por padrão no PR e também aceita `arm64-v8a` no dispatch manual, montando um único APK com:
 
 1. `com.howcks.peerattv.Splash` e `com.howcks.peerattv.Main`, declaradas no manifesto integrado e isoladas no processo `:kodi`;
 2. bibliotecas nativas, assets, recursos e add-ons binários oficiais compatíveis com essa versão;
 3. configuração do JSON-RPC em loopback, a ser confirmada em dispositivo;
 4. identidade PeerattV no shell, sem abrir outro aplicativo.
 
-O workflow também verifica a presença de `libkodi.so`, `libflutter.so`, `libapp.so` e dos assets Kodi/Flutter antes de enviar o artifact `peerattv-apk-kodi-release`. Ele não instala ZIPs, repositórios ou streams de terceiros. O núcleo Kodi é GPLv2; as licenses de cada add-on devem ser verificadas separadamente.
+O workflow também verifica a presença de `libkodi.so`, `libflutter.so`, `libapp.so` no ABI selecionado e dos assets Kodi/Flutter antes de enviar o artifact `peerattv-apk-kodi-release`. Ele não instala ZIPs, repositórios ou streams de terceiros. O núcleo Kodi é GPLv2; as licenses de cada add-on devem ser verificadas separadamente.
 
-Para executar o build manualmente, abra **Actions → Build APK with Kodi runtime → Run workflow** no branch deste PR. O artifact comum `peerattv-apk-release` não deve ser confundido com o artifact dedicado.
+Para executar o build manualmente, abra **Actions → Build APK with Kodi runtime → Run workflow** no branch deste PR. O input `abi` aceita `armeabi-v7a` (32 bits) ou `arm64-v8a` (64 bits). Para publicar um artifact já gerado sem recompilar, informe `artifact_id` e, opcionalmente, `asset_name`. O artifact comum `peerattv-apk-release` não deve ser confundido com o artifact dedicado.
 
 ## Validação obrigatória no dispositivo
 

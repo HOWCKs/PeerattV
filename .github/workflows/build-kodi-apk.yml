@@ -8,6 +8,19 @@ on:
         required: false
         type: string
         default: ""
+      abi:
+        description: "ABI nativa do Kodi e do Flutter"
+        required: false
+        type: choice
+        options:
+          - armeabi-v7a
+          - arm64-v8a
+        default: armeabi-v7a
+      asset_name:
+        description: "Nome do asset ao publicar um artifact existente"
+        required: false
+        type: string
+        default: "peerattv-kodi-release.apk"
   pull_request:
     paths:
       - '.github/workflows/build-kodi-apk.yml'
@@ -26,6 +39,8 @@ jobs:
     env:
       KODI_TAG: 21.3-Omega
       KODI_JOBS: 2
+      KODI_ABI: "${{ github.event.inputs.abi || 'armeabi-v7a' }}"
+      FLUTTER_TARGET: "${{ github.event.inputs.abi == 'arm64-v8a' && 'android-arm64' || 'android-arm' }}"
     steps:
       - uses: actions/checkout@v4
 
@@ -125,29 +140,34 @@ jobs:
       - name: Build PeerattV APK with Kodi payload
         run: |
           set -o pipefail
-          flutter build apk --release --target-platform android-arm64 --verbose \
+          flutter build apk --release --target-platform "$FLUTTER_TARGET" --verbose \
             2>&1 | tee "$RUNNER_TEMP/flutter-kodi-build.log"
 
       - name: Verify runtime files in APK
         run: |
           set -euo pipefail
-          APK=build/app/outputs/flutter-apk/app-release.apk
+          APK_DIR=build/app/outputs/flutter-apk
+          APK="$APK_DIR/app-release.apk"
+          if [[ ! -s "$APK" ]]; then
+            APK="$(find "$APK_DIR" -maxdepth 1 -type f -name 'app-*-release.apk' -print -quit)"
+          fi
           test -s "$APK"
           unzip -Z1 "$APK" > "$RUNNER_TEMP/apk-contents.txt"
-          grep -q '^lib/arm64-v8a/libkodi.so$' "$RUNNER_TEMP/apk-contents.txt"
-          grep -q '^lib/arm64-v8a/libflutter.so$' "$RUNNER_TEMP/apk-contents.txt"
-          grep -q '^lib/arm64-v8a/libapp.so$' "$RUNNER_TEMP/apk-contents.txt"
+          grep -q "^lib/$KODI_ABI/libkodi.so$" "$RUNNER_TEMP/apk-contents.txt"
+          grep -q "^lib/$KODI_ABI/libflutter.so$" "$RUNNER_TEMP/apk-contents.txt"
+          grep -q "^lib/$KODI_ABI/libapp.so$" "$RUNNER_TEMP/apk-contents.txt"
           grep -q '^assets/addons/' "$RUNNER_TEMP/apk-contents.txt"
           grep -q '^assets/flutter_assets/' "$RUNNER_TEMP/apk-contents.txt"
+          cp "$APK" "$RUNNER_TEMP/peerattv-kodi-release.apk"
           sha256sum "$APK" | tee "$RUNNER_TEMP/apk-sha256.txt"
-          echo 'APK contains Kodi, Flutter and Dart runtime files'
+          echo "APK contains Kodi, Flutter and Dart runtime files for $KODI_ABI"
 
       - name: Upload APK with Kodi runtime
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: peerattv-apk-kodi-release
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: ${{ runner.temp }}/peerattv-kodi-release.apk
           if-no-files-found: error
           retention-days: 90
 
@@ -193,6 +213,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       ARTIFACT_ID: ${{ github.event.inputs.artifact_id }}
+      ASSET_NAME: "${{ github.event.inputs.asset_name || 'peerattv-kodi-release.apk' }}"
     steps:
       - name: Download and validate existing APK artifact
         run: |
@@ -211,14 +232,15 @@ jobs:
           unzip -j "$RUNNER_TEMP/kodi-artifact.zip" '*.apk' -d "$RUNNER_TEMP/kodi-release"
           apk="$(find "$RUNNER_TEMP/kodi-release" -maxdepth 1 -type f -name '*.apk' -print -quit)"
           test -n "$apk"
-          cp "$apk" "$RUNNER_TEMP/peerattv-kodi-release.apk"
-          sha256sum "$RUNNER_TEMP/peerattv-kodi-release.apk"
+          [[ "$ASSET_NAME" == *.apk && "$ASSET_NAME" != */* ]]
+          cp "$apk" "$RUNNER_TEMP/$ASSET_NAME"
+          sha256sum "$RUNNER_TEMP/$ASSET_NAME"
 
       - name: Create or update GitHub release
         run: |
           set -euo pipefail
           tag="kodi-runtime-v1"
-          asset="$RUNNER_TEMP/peerattv-kodi-release.apk"
+          asset="$RUNNER_TEMP/$ASSET_NAME"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --clobber
           else
