@@ -149,4 +149,4 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
       - name: Emit selected log excerpt
-        run: python3 tools/ci_annotate_log.py --directory diagnostics --file "${{ inputs.inspect_file_name }}" --tail 12000 --chunk 1000
+        run: python3 tools/ci_annotate_log.py --directory diagnostics --file "${{ inputs.inspect_file_name }}" --tail 10000 --chunk 1000

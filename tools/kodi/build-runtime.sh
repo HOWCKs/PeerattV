@@ -18,6 +18,7 @@ NDK_VERSION="21.4.7075529"
 NDK_ROOT="$ANDROID_HOME/ndk/$NDK_VERSION"
 LLVM_PREBUILT="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PEERATTV_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 case "$KODI_ABI" in
   arm64-v8a)
@@ -50,7 +51,8 @@ grep -qx "APP_PACKAGE $APP_PACKAGE" "$KODI_SRC/version.txt"
 # Apply only temporary, reviewable diagnostics hardening to the upstream
 # Android templates before the official packaging step.
 python3 "$SCRIPT_DIR/patch_android_runtime.py" \
-  --source "$KODI_SRC/tools/android/packaging/xbmc/src"
+  --source "$KODI_SRC/tools/android/packaging/xbmc/src" \
+  --peerattv-root "$PEERATTV_ROOT"
 
 echo "Kodi tag: $KODI_TAG"
 echo "Kodi commit: $(git -C "$KODI_SRC" rev-parse HEAD)"
