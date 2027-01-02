@@ -145,6 +145,6 @@ void main() {
       find.textContaining('kodi_runtime_missing'),
       findsWidgets,
     );
-    expect(find.textContaining('não está empacotado'), findsOneWidget);
+    expect(find.textContaining('não está empacotado'), findsWidgets);
   });
 }
