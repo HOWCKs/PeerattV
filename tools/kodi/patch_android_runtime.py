@@ -8,7 +8,6 @@ only that temporary checkout before the official Android packaging step.
 from __future__ import annotations
 
 import argparse
-import shutil
 from pathlib import Path
 
 
@@ -151,36 +150,7 @@ def patch_main(source: str) -> str:
     return source
 
 
-def copy_diagnostics_sources(source_dir: Path, peerattv_root: Path) -> None:
-    """Make diagnostics classes available to Kodi's early Gradle compile.
-
-    Kodi's `make apk` deletes and regenerates `xbmc/java` from `xbmc/src`.
-    Copying only after that step is too late: Main.java and Splash.java have
-    already been patched to reference these classes.
-    """
-    if not source_dir.is_dir():
-        raise ValueError(f"Kodi Android source directory does not exist: {source_dir}")
-    java_dir = (
-        peerattv_root
-        / "android"
-        / "app"
-        / "src"
-        / "main"
-        / "java"
-        / "com"
-        / "howcks"
-        / "peerattv"
-    )
-    for name in ("PeerattNativeDiagnostics.java", "KodiDiagnosticsOverlay.java"):
-        source = java_dir / name
-        if not source.is_file():
-            raise ValueError(f"Required diagnostics source is missing: {source}")
-        shutil.copy2(source, source_dir / name)
-        print(f"Copied diagnostics source into Kodi packaging: {source_dir / name}")
-
-
-def apply(source_dir: Path, peerattv_root: Path) -> None:
-    copy_diagnostics_sources(source_dir, peerattv_root)
+def apply(source_dir: Path) -> None:
     patches = (
         ("Splash.java.in", patch_splash),
         ("Main.java.in", patch_main),
@@ -198,10 +168,9 @@ def apply(source_dir: Path, peerattv_root: Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True)
-    parser.add_argument("--peerattv-root", type=Path, required=True)
     args = parser.parse_args()
     try:
-        apply(args.source.resolve(), args.peerattv_root.resolve())
+        apply(args.source.resolve())
     except (OSError, ValueError) as error:
         parser.exit(1, f"Kodi Android patch failed: {error}\n")
     return 0

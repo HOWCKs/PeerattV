@@ -51,8 +51,7 @@ grep -qx "APP_PACKAGE $APP_PACKAGE" "$KODI_SRC/version.txt"
 # Apply only temporary, reviewable diagnostics hardening to the upstream
 # Android templates before the official packaging step.
 python3 "$SCRIPT_DIR/patch_android_runtime.py" \
-  --source "$KODI_SRC/tools/android/packaging/xbmc/src" \
-  --peerattv-root "$PEERATTV_ROOT"
+  --source "$KODI_SRC/tools/android/packaging/xbmc/src"
 
 echo "Kodi tag: $KODI_TAG"
 echo "Kodi commit: $(git -C "$KODI_SRC" rev-parse HEAD)"
@@ -74,6 +73,14 @@ make -j"$KODI_JOBS"
 make -C "$KODI_SRC/tools/depends/target/cmakebuildsys" \
   BUILD_DIR="$KODI_BUILD"
 make -C "$KODI_BUILD" -j"$KODI_JOBS"
+
+# CMake generates only the Java files listed in Install.cmake. Add the two
+# diagnostics classes to that generated src directory before `make apk` runs
+# its apk-clean/java/Gradle sequence.
+python3 "$SCRIPT_DIR/stage_diagnostics.py" \
+  --source "$KODI_BUILD/tools/android/packaging/xbmc/src" \
+  --peerattv-root "$PEERATTV_ROOT"
+
 # This also runs the official Android packaging step and leaves the generated
 # java/, res/, assets/ and lib/ project used by integrate_android.py.
 make -C "$KODI_BUILD" apk

@@ -1,12 +1,6 @@
-import tempfile
 import unittest
-from pathlib import Path
 
-from patch_android_runtime import (
-    copy_diagnostics_sources,
-    patch_main,
-    patch_splash,
-)
+from patch_android_runtime import patch_main, patch_splash
 
 
 class PatchAndroidRuntimeTest(unittest.TestCase):
@@ -61,41 +55,6 @@ class PatchAndroidRuntimeTest(unittest.TestCase):
             patched.index("if (peerattNativeLoadFailed)"),
             patched.index("return;"),
         )
-
-    def test_diagnostics_sources_are_copied_into_kodi_src(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            kodi_src = root / "kodi-src"
-            kodi_src.mkdir()
-            java_dir = (
-                root
-                / "peerattv"
-                / "android"
-                / "app"
-                / "src"
-                / "main"
-                / "java"
-                / "com"
-                / "howcks"
-                / "peerattv"
-            )
-            java_dir.mkdir(parents=True)
-            names = ("PeerattNativeDiagnostics.java", "KodiDiagnosticsOverlay.java")
-            for name in names:
-                (java_dir / name).write_text(name, encoding="utf-8")
-
-            copy_diagnostics_sources(kodi_src, root / "peerattv")
-
-            for name in names:
-                self.assertEqual((kodi_src / name).read_text(encoding="utf-8"), name)
-
-    def test_diagnostics_copy_fails_closed_when_source_is_missing(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            kodi_src = root / "kodi-src"
-            kodi_src.mkdir()
-            with self.assertRaises(ValueError):
-                copy_diagnostics_sources(kodi_src, root / "peerattv")
 
     def test_patch_fails_closed_when_upstream_marker_changes(self) -> None:
         with self.assertRaises(ValueError):
