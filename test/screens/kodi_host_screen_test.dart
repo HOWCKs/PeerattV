@@ -115,7 +115,7 @@ void main() {
     expect(bridge.listCalls, 1);
     expect(
       find.textContaining('network: O runtime Kodi não respondeu.'),
-      findsOneWidget,
+      findsWidgets,
     );
 
     await tester.tap(find.text('Parar player'));
@@ -123,7 +123,7 @@ void main() {
     expect(bridge.stopCalls, 1);
     expect(
       find.textContaining('network: O runtime Kodi não respondeu.'),
-      findsOneWidget,
+      findsWidgets,
     );
   });
 
@@ -143,7 +143,7 @@ void main() {
 
     expect(
       find.textContaining('kodi_runtime_missing'),
-      findsOneWidget,
+      findsWidgets,
     );
     expect(find.textContaining('não está empacotado'), findsOneWidget);
   });

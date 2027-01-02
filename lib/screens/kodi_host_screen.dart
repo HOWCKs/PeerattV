@@ -282,7 +282,7 @@ class _KodiHostScreenState extends State<KodiHostScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Kodi no seu PeerattV',
+                  'Kodi no seu BurnTV',
                   style: TextStyle(
                     color: AppColors.text,
                     fontSize: 21,

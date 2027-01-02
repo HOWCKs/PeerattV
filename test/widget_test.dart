@@ -12,7 +12,7 @@ void main() {
     await tester.pumpWidget(const PeerattVApp());
     await tester.pump();
 
-    expect(find.text('PeerattV'), findsOneWidget);
+    expect(find.text('BurnTV'), findsOneWidget);
     expect(find.text('GradeCanais'), findsOneWidget);
     expect(find.text('Assistir'), findsOneWidget);
     expect(find.text('Kodi Isolado'), findsOneWidget);
@@ -28,7 +28,7 @@ void main() {
     await tester.tap(find.text('Kodi Isolado'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Kodi no seu PeerattV'), findsOneWidget);
+    expect(find.text('Kodi no seu BurnTV'), findsOneWidget);
     expect(find.text('Abrir Kodi'), findsOneWidget);
     expect(find.text('Verificar runtime'), findsOneWidget);
   });

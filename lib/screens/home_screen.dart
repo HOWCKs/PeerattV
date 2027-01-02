@@ -56,7 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Icon(Icons.live_tv, color: Colors.deepPurpleAccent),
             SizedBox(width: 8),
-            Text('PeerattV', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text('BurnTV', style: TextStyle(fontWeight: FontWeight.bold)),
           ],
         ),
         actions: [

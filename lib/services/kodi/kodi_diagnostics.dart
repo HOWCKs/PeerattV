@@ -200,7 +200,7 @@ class KodiDiagnosticStore extends ChangeNotifier {
 
   String toExportText() {
     final buffer = StringBuffer()
-      ..writeln('PeerattV — Diagnóstico Kodi')
+      ..writeln('BurnTV — Diagnóstico Kodi')
       ..writeln('Status: $runtimeStatusLabel')
       ..writeln(
         'Tempo desde a inicialização: ${_formatDuration(runtimeUptime)}',

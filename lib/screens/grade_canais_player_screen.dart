@@ -312,7 +312,7 @@ class _GradeCanaisPlayerScreenState extends State<GradeCanaisPlayerScreen> {
                 ),
                 const SizedBox(height: 16),
                 const Text(
-                  'A reprodução acontece dentro do PeerattV. Usamos somente HLS com URL autorizada; sem ela, abrimos o player oficial do RedeCanais em WebView. A fonte pode limitar a embed.',
+                  'A reprodução acontece dentro do BurnTV. Usamos somente HLS com URL autorizada; sem ela, abrimos o player oficial do RedeCanais em WebView. A fonte pode limitar a embed.',
                   style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.5),
                 ),
               ],

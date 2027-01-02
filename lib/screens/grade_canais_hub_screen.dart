@@ -193,7 +193,7 @@ class GradeCanaisHubScreen extends StatelessWidget {
                     ),
                   const SizedBox(height: 20),
                   const Text(
-                    'Assista dentro do PeerattV com HLS autorizado ou com o player oficial do RedeCanais embutido. Não é necessário abrir outra página.',
+                    'Assista dentro do BurnTV com HLS autorizado ou com o player oficial do RedeCanais embutido. Não é necessário abrir outra página.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.5),
                   ),
