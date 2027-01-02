@@ -80,11 +80,10 @@ class _KodiDiagnosticsScreenState extends State<KodiDiagnosticsScreen> {
       if (share != null) {
         await share(text);
       } else {
-        await SharePlus.instance.share(
-          ShareParams(
-            text: text,
-            subject: 'Diagnóstico do Kodi — BurnTV',
-          ),
+        // share_plus 10.x, usado com o Flutter 3.24, expõe esta API estática.
+        await Share.share(
+          text,
+          subject: 'Diagnóstico do Kodi — BurnTV',
         );
       }
     } catch (error) {
