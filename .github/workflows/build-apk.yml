@@ -6,12 +6,30 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      inspect_run_id:
+        description: Run com artifact de diagnostics; preenche para inspecionar sem build
+        required: false
+        default: ""
+        type: string
+      inspect_artifact_name:
+        description: Nome do artifact de diagnostics
+        required: false
+        default: kodi-build-diagnostics
+        type: string
+      inspect_file_name:
+        description: Arquivo do artifact a emitir
+        required: false
+        default: kodi-runtime.log
+        type: string
 
 permissions:
+  actions: read
   contents: write
 
 jobs:
   build:
+    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.inspect_run_id == '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -116,3 +134,19 @@ jobs:
           files: build/app/outputs/flutter-apk/app-release.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  inspect:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.inspect_run_id != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download existing diagnostics artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.inspect_artifact_name }}
+          path: diagnostics
+          run-id: ${{ inputs.inspect_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+      - name: Emit selected log excerpt
+        run: python3 tools/ci_annotate_log.py --directory diagnostics --file "${{ inputs.inspect_file_name }}" --tail 12000 --chunk 1000
