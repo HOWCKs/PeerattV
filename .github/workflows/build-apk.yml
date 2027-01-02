@@ -38,8 +38,14 @@ jobs:
               echo '## Flutter analyze output'
               sed -n '1,500p' analyze_output.txt
             } >> "$GITHUB_STEP_SUMMARY"
-            grep -E '(^|[[:space:]])- error([[:space:]]|$)|Error:|error:' analyze_output.txt | head -80 |
-              while IFS= read -r line; do echo "::error::$line"; done || true
+            STATUS="$status" python3 - <<'PY'
+import os
+from pathlib import Path
+
+text = Path("analyze_output.txt").read_text(errors="replace")[:50000]
+text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+print(f"::error title=Flutter analyze (exit {os.environ['STATUS']})::{text}")
+PY
           fi
           exit "$status"
       - name: Run tests
