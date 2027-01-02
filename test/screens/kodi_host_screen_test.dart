@@ -110,6 +110,7 @@ void main() {
       MaterialApp(home: KodiHostScreen(bridge: bridge)),
     );
 
+    await tester.ensureVisible(find.text('Listar add-ons instalados'));
     await tester.tap(find.text('Listar add-ons instalados'));
     await tester.pumpAndSettle();
     expect(bridge.listCalls, 1);
@@ -118,6 +119,7 @@ void main() {
       findsWidgets,
     );
 
+    await tester.ensureVisible(find.text('Parar player'));
     await tester.tap(find.text('Parar player'));
     await tester.pumpAndSettle();
     expect(bridge.stopCalls, 1);

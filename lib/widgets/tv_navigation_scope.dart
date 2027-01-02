@@ -15,6 +15,8 @@ class TvNavigationScope extends StatelessWidget {
     return FocusTraversalGroup(
       child: Focus(
         skipTraversal: true,
+        // A rota precisa receber Escape mesmo quando nenhum filho tem foco.
+        autofocus: true,
         onKeyEvent: (node, event) => _handleKey(context, event),
         child: child,
       ),
