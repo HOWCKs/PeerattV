@@ -23,9 +23,12 @@ PEERATTV_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 case "$KODI_ABI" in
   arm64-v8a)
     KODI_HOST="aarch64-linux-android"
+    KODI_CLANG_TARGET="aarch64-linux-android"
     ;;
   armeabi-v7a)
     KODI_HOST="arm-linux-androideabi"
+    # Clang's ARMv7 target is spelled armv7a, unlike Kodi's host triple.
+    KODI_CLANG_TARGET="armv7a-linux-androideabi"
     ;;
   *)
     echo "Unsupported KODI_ABI: $KODI_ABI" >&2
@@ -99,17 +102,21 @@ fi
 # Build the small diagnostics library with the same NDK/ABI as Kodi. It is
 # deliberately independent of libkodi.so so Java can load it first and catch
 # a missing/incompatible Kodi library without losing the diagnostics channel.
-NATIVE_COMPILER="$LLVM_PREBUILT/bin/${KODI_HOST}23-clang++"
+# Use the generic Clang driver with an explicit Android target. NDK 21.4
+# provides this driver for every ABI and avoids host/triple wrapper differences.
+NATIVE_COMPILER="$LLVM_PREBUILT/bin/clang++"
 if [[ ! -x "$NATIVE_COMPILER" ]]; then
   NATIVE_COMPILER="$(find "$NDK_ROOT/toolchains/llvm/prebuilt" -type f \
-    -path "*/bin/${KODI_HOST}23-clang++" -print -quit)"
+    -name clang++ -print -quit)"
 fi
 if [[ -z "$NATIVE_COMPILER" || ! -x "$NATIVE_COMPILER" ]]; then
-  echo "NDK clang++ not found for $KODI_HOST" >&2
+  echo "NDK clang++ not found for $KODI_ABI" >&2
   exit 1
 fi
+NATIVE_TARGET=(--target "${KODI_CLANG_TARGET}23")
 NATIVE_OUTPUT="$KODI_PROJECT/lib/$KODI_ABI/libpeerattv_diagnostics.so"
 "$NATIVE_COMPILER" \
+  "${NATIVE_TARGET[@]}" \
   -shared -fPIC -O2 -std=c++17 -Wall -Wextra \
   "$SCRIPT_DIR/native/peerattv_diagnostics.cpp" \
   -o "$NATIVE_OUTPUT.tmp" \
